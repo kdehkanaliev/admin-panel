@@ -7,6 +7,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string, age: number) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -61,6 +62,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     localStorage.setItem('auth_token', response.token);
   };
 
+  const register = async (name: string, email: string, password: string, age: number) => {
+    const response: LoginResponse = await api.register(name, email, password, age);
+    setUser(response.user);
+    setToken(response.token);
+    localStorage.setItem('auth_token', response.token);
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -68,7 +76,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

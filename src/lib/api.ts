@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:6982/api';
+const API_BASE_URL = 'https://ibratkids-production.up.railway.app/api';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -98,6 +98,15 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
+    });
+    return handleResponse<LoginResponse>(response);
+  },
+
+  register: async (name: string, email: string, password: string, age: number): Promise<LoginResponse> => {
+    const response = await fetch(`${API_BASE_URL}/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password, age }),
     });
     return handleResponse<LoginResponse>(response);
   },
