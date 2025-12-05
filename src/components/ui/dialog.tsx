@@ -28,7 +28,7 @@ const DialogContent = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "relative bg-background p-6 rounded-lg shadow-lg max-w-lg w-full mx-4",
+      "relative bg-white p-6 rounded-lg shadow-lg max-w-lg w-full mx-4",
       className
     )}
     {...props}
