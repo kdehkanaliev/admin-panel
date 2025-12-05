@@ -1,0 +1,252 @@
+const API_BASE_URL = 'http://localhost:6982/api';
+
+interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: any;
+  };
+}
+
+class ApiError extends Error {
+  code: string;
+  details?: any;
+
+  constructor(code: string, message: string, details?: any) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function handleResponse<T>(response: Response): Promise<T> {
+  const data: ApiResponse<T> = await response.json();
+
+  if (!data.success || !response.ok) {
+    throw new ApiError(
+      data.error?.code || 'UNKNOWN_ERROR',
+      data.error?.message || 'An unknown error occurred',
+      data.error?.details
+    );
+  }
+
+  return data.data as T;
+}
+
+function getAuthHeader(): HeadersInit {
+  const token = localStorage.getItem('auth_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// User Types
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  age: number;
+  totalScore: number;
+  level: number;
+  isAdmin: boolean;
+}
+
+export interface LoginResponse {
+  user: User;
+  token: string;
+}
+
+// Game Types
+export interface Game {
+  id: string;
+  type: 'match_card' | 'odd_one_out' | 'write_letter' | 'word_builder' | 'shadow_match' | 'color_match' | 'sort_it' | 'group_match';
+  level: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  content: any;
+  correctAnswer: any;
+  points: number;
+}
+
+// Progress Types
+export interface Progress {
+  id: string;
+  userId: string;
+  gameId: string;
+  score: number;
+  timeSpent: number;
+  userAnswer: any;
+  isCorrect: boolean;
+  createdAt: string;
+}
+
+export interface UserStats {
+  totalGamesPlayed: number;
+  totalScore: number;
+  averageScore: number;
+  gamesCompleted: number;
+  gamesByType: Record<string, number>;
+  averageTimePerGame: number;
+  currentLevel: number;
+}
+
+// API Client
+export const api = {
+  // Auth
+  login: async (email: string, password: string): Promise<LoginResponse> => {
+    const response = await fetch(`${API_BASE_URL}/users/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    return handleResponse<LoginResponse>(response);
+  },
+
+  // Users
+  users: {
+    getAll: async (): Promise<User[]> => {
+      const response = await fetch(`${API_BASE_URL}/users`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<User[]>(response);
+    },
+
+    getById: async (id: string): Promise<User> => {
+      const response = await fetch(`${API_BASE_URL}/users/${id}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<User>(response);
+    },
+
+    create: async (userData: Partial<User> & { password: string }): Promise<LoginResponse> => {
+      const response = await fetch(`${API_BASE_URL}/users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(userData),
+      });
+      return handleResponse<LoginResponse>(response);
+    },
+
+    update: async (id: string, userData: Partial<User>): Promise<User> => {
+      const response = await fetch(`${API_BASE_URL}/users/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(userData),
+      });
+      return handleResponse<User>(response);
+    },
+
+    getCurrentUser: async (): Promise<User> => {
+      const response = await fetch(`${API_BASE_URL}/users/me`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<User>(response);
+    },
+  },
+
+  // Games
+  games: {
+    getAll: async (params?: { type?: string; level?: number; difficulty?: string }): Promise<Game[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.type) queryParams.append('type', params.type);
+      if (params?.level) queryParams.append('level', params.level.toString());
+      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
+
+      const response = await fetch(`${API_BASE_URL}/games?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<Game[]>(response);
+    },
+
+    getById: async (id: string): Promise<Game> => {
+      const response = await fetch(`${API_BASE_URL}/games/${id}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<Game>(response);
+    },
+
+    create: async (gameData: Omit<Game, 'id'>): Promise<Game> => {
+      const response = await fetch(`${API_BASE_URL}/games`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(gameData),
+      });
+      return handleResponse<Game>(response);
+    },
+
+    update: async (id: string, gameData: Partial<Game>): Promise<Game> => {
+      const response = await fetch(`${API_BASE_URL}/games/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(gameData),
+      });
+      return handleResponse<Game>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/games/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+
+    getRandom: async (params?: { type?: string; level?: number }): Promise<Game> => {
+      const queryParams = new URLSearchParams();
+      if (params?.type) queryParams.append('type', params.type);
+      if (params?.level) queryParams.append('level', params.level.toString());
+
+      const response = await fetch(`${API_BASE_URL}/games/random?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<Game>(response);
+    },
+  },
+
+  // Progress
+  progress: {
+    submit: async (progressData: Omit<Progress, 'id' | 'createdAt'>): Promise<Progress> => {
+      const response = await fetch(`${API_BASE_URL}/progress`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(progressData),
+      });
+      return handleResponse<Progress>(response);
+    },
+
+    getUserProgress: async (userId: string, params?: { limit?: number; gameType?: string }): Promise<Progress[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.limit) queryParams.append('limit', params.limit.toString());
+      if (params?.gameType) queryParams.append('gameType', params.gameType);
+
+      const response = await fetch(`${API_BASE_URL}/progress/user/${userId}?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<Progress[]>(response);
+    },
+
+    getUserStats: async (userId: string): Promise<UserStats> => {
+      const response = await fetch(`${API_BASE_URL}/progress/user/${userId}/stats`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<UserStats>(response);
+    },
+  },
+};
+
+export { ApiError };
