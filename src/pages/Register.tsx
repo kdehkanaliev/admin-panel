@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api';
+import logo from '@/assets/logo.png';
 
 export const Register: React.FC = () => {
   const { register } = useAuth();
@@ -52,6 +53,9 @@ export const Register: React.FC = () => {
     <div className="min-h-screen flex items-center justify-center bg-white">
       <Card className="w-full max-w-md bg-white">
         <CardHeader className="space-y-1">
+          <div className="flex justify-center mb-4">
+            <img src={logo} alt="Ibrat Kids Logo" className="h-20 w-auto rounded-lg" />
+          </div>
           <CardTitle className="text-2xl font-bold text-center">Create Account</CardTitle>
           <CardDescription className="text-center">
             Register for Ibrat Kids platform

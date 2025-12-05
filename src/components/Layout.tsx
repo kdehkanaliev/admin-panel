@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { LayoutDashboard, Users, Gamepad2, LogOut } from 'lucide-react';
+import logo from '@/assets/logo.png';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -25,8 +26,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         <div className="w-64 bg-card border-r">
           <div className="flex flex-col h-full">
             <div className="p-6">
-              <h1 className="text-2xl font-bold text-primary">Ibrat Kids</h1>
-              <p className="text-sm text-muted-foreground">Admin Panel</p>
+              <div className="flex items-center gap-3 mb-2">
+                <img src={logo} alt="Ibrat Kids Logo" className="h-12 w-auto rounded-lg" />
+                <div>
+                  <h1 className="text-xl font-bold text-foreground">Ibrat Kids</h1>
+                  <p className="text-xs text-muted-foreground">Admin Panel</p>
+                </div>
+              </div>
             </div>
 
             <nav className="flex-1 px-4 space-y-1">
