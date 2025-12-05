@@ -150,7 +150,6 @@ export const Users: React.FC = () => {
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Age</TableHead>
-                <TableHead>Level</TableHead>
                 <TableHead>Total Score</TableHead>
                 <TableHead>Admin</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -162,7 +161,6 @@ export const Users: React.FC = () => {
                   <TableCell className="font-medium">{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell>{user.age}</TableCell>
-                  <TableCell>{user.level}</TableCell>
                   <TableCell>{user.totalScore}</TableCell>
                   <TableCell>
                     {user.isAdmin && <Shield className="h-4 w-4 text-primary" />}

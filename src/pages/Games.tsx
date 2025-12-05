@@ -36,12 +36,10 @@ export const Games: React.FC = () => {
   const [editingGame, setEditingGame] = useState<Game | null>(null);
   const [filters, setFilters] = useState({
     type: '',
-    level: '',
     difficulty: '',
   });
   const [formData, setFormData] = useState({
     type: 'match_card' as Game['type'],
-    level: 1,
     difficulty: 'easy' as Game['difficulty'],
     content: '{}',
     correctAnswer: '{}',
@@ -58,7 +56,6 @@ export const Games: React.FC = () => {
       setError('');
       const params: any = {};
       if (filters.type) params.type = filters.type;
-      if (filters.level) params.level = parseInt(filters.level);
       if (filters.difficulty) params.difficulty = filters.difficulty;
 
       const data = await api.games.getAll(params);
@@ -79,7 +76,6 @@ export const Games: React.FC = () => {
       setEditingGame(game);
       setFormData({
         type: game.type,
-        level: game.level,
         difficulty: game.difficulty,
         content: JSON.stringify(game.content, null, 2),
         correctAnswer: JSON.stringify(game.correctAnswer, null, 2),
@@ -89,7 +85,6 @@ export const Games: React.FC = () => {
       setEditingGame(null);
       setFormData({
         type: 'match_card',
-        level: 1,
         difficulty: 'easy',
         content: '{}',
         correctAnswer: '{}',
@@ -111,7 +106,6 @@ export const Games: React.FC = () => {
     try {
       const gameData = {
         type: formData.type,
-        level: formData.level,
         difficulty: formData.difficulty,
         content: JSON.parse(formData.content),
         correctAnswer: JSON.parse(formData.correctAnswer),
@@ -186,7 +180,7 @@ export const Games: React.FC = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="filter-type">Game Type</Label>
               <Select
@@ -198,21 +192,6 @@ export const Games: React.FC = () => {
                 {GAME_TYPES.map((type) => (
                   <option key={type.value} value={type.value}>
                     {type.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="filter-level">Level</Label>
-              <Select
-                id="filter-level"
-                value={filters.level}
-                onChange={(e) => setFilters({ ...filters, level: e.target.value })}
-              >
-                <option value="">All Levels</option>
-                {Array.from({ length: 10 }, (_, i) => i + 1).map((level) => (
-                  <option key={level} value={level}>
-                    Level {level}
                   </option>
                 ))}
               </Select>
@@ -248,7 +227,6 @@ export const Games: React.FC = () => {
             <TableHeader>
               <TableRow>
                 <TableHead>Type</TableHead>
-                <TableHead>Level</TableHead>
                 <TableHead>Difficulty</TableHead>
                 <TableHead>Points</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -260,7 +238,6 @@ export const Games: React.FC = () => {
                   <TableCell className="font-medium">
                     {GAME_TYPES.find((t) => t.value === game.type)?.label || game.type}
                   </TableCell>
-                  <TableCell>{game.level}</TableCell>
                   <TableCell>
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
@@ -343,30 +320,16 @@ export const Games: React.FC = () => {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="level">Level (1-10)</Label>
-                <Input
-                  id="level"
-                  type="number"
-                  value={formData.level}
-                  onChange={(e) => setFormData({ ...formData, level: parseInt(e.target.value) })}
-                  required
-                  min="1"
-                  max="10"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="points">Points</Label>
-                <Input
-                  id="points"
-                  type="number"
-                  value={formData.points}
-                  onChange={(e) => setFormData({ ...formData, points: parseInt(e.target.value) })}
-                  required
-                  min="1"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="points">Points</Label>
+              <Input
+                id="points"
+                type="number"
+                value={formData.points}
+                onChange={(e) => setFormData({ ...formData, points: parseInt(e.target.value) })}
+                required
+                min="1"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="content">Content (JSON)</Label>

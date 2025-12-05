@@ -48,7 +48,7 @@ export interface User {
   email: string;
   age: number;
   totalScore: number;
-  level: number;
+  level?: number;
   isAdmin: boolean;
 }
 
@@ -61,7 +61,7 @@ export interface LoginResponse {
 export interface Game {
   id: string;
   type: 'match_card' | 'odd_one_out' | 'write_letter' | 'word_builder' | 'shadow_match' | 'color_match' | 'sort_it' | 'group_match';
-  level: number;
+  level?: number;
   difficulty: 'easy' | 'medium' | 'hard';
   content: any;
   correctAnswer: any;
@@ -87,7 +87,7 @@ export interface UserStats {
   gamesCompleted: number;
   gamesByType: Record<string, number>;
   averageTimePerGame: number;
-  currentLevel: number;
+  currentLevel?: number;
 }
 
 // API Client
