@@ -237,7 +237,7 @@ function renderTypeSpecificForm(
   setCorrectAnswer: (a: any) => void,
   feedback: any,
   setFeedback: (f: any) => void
-): JSX.Element {
+): React.ReactElement {
   switch (type) {
     case 'match_card':
       return <MatchCardForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
@@ -527,7 +527,7 @@ const WordBuilderForm: React.FC<{
   setContent: (c: any) => void;
   correctAnswer: any;
   setCorrectAnswer: (a: any) => void;
-}> = ({ content, setContent, correctAnswer, setCorrectAnswer }) => {
+}> = ({ content, setContent, setCorrectAnswer }) => {
   const handleTargetWordChange = (word: string) => {
     const upperWord = word.toUpperCase();
     setContent({ ...content, targetWord: upperWord });

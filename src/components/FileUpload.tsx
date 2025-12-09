@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Upload, X, Image as ImageIcon, Music } from 'lucide-react';
-import { convertFileToBase64, isImageFile, formatFileSize } from '@/utils/fileUpload';
+import { convertFileToBase64 } from '@/utils/fileUpload';
 
 interface FileUploadProps {
   label: string;
