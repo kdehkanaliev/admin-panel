@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
 import type { Game } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Plus, Pencil, Trash2, Filter } from 'lucide-react';
 
 const GAME_TYPES = [
@@ -29,21 +27,13 @@ const DIFFICULTIES = [
 ];
 
 export const Games: React.FC = () => {
+  const navigate = useNavigate();
   const [games, setGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingGame, setEditingGame] = useState<Game | null>(null);
   const [filters, setFilters] = useState({
     type: '',
     difficulty: '',
-  });
-  const [formData, setFormData] = useState({
-    type: 'match_card' as Game['type'],
-    difficulty: 'easy' as Game['difficulty'],
-    content: '{}',
-    correctAnswer: '{}',
-    points: 10,
   });
 
   useEffect(() => {
@@ -71,64 +61,6 @@ export const Games: React.FC = () => {
     }
   };
 
-  const handleOpenDialog = (game?: Game) => {
-    if (game) {
-      setEditingGame(game);
-      setFormData({
-        type: game.type,
-        difficulty: game.difficulty,
-        content: JSON.stringify(game.content, null, 2),
-        correctAnswer: JSON.stringify(game.correctAnswer, null, 2),
-        points: game.points,
-      });
-    } else {
-      setEditingGame(null);
-      setFormData({
-        type: 'match_card',
-        difficulty: 'easy',
-        content: '{}',
-        correctAnswer: '{}',
-        points: 10,
-      });
-    }
-    setIsDialogOpen(true);
-  };
-
-  const handleCloseDialog = () => {
-    setIsDialogOpen(false);
-    setEditingGame(null);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    try {
-      const gameData = {
-        type: formData.type,
-        difficulty: formData.difficulty,
-        content: JSON.parse(formData.content),
-        correctAnswer: JSON.parse(formData.correctAnswer),
-        points: formData.points,
-      };
-
-      if (editingGame) {
-        await api.games.update(editingGame.id, gameData);
-      } else {
-        await api.games.create(gameData);
-      }
-      handleCloseDialog();
-      loadGames();
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else if (err instanceof SyntaxError) {
-        setError('Invalid JSON in content or correctAnswer fields');
-      } else {
-        setError('Failed to save game');
-      }
-    }
-  };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this game?')) return;
@@ -153,6 +85,8 @@ export const Games: React.FC = () => {
     );
   }
 
+  console.log("Rendering Games component with games:", games);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -160,7 +94,7 @@ export const Games: React.FC = () => {
           <h1 className="text-3xl font-bold">Games</h1>
           <p className="text-muted-foreground">Manage game content across all types</p>
         </div>
-        <Button onClick={() => handleOpenDialog()}>
+        <Button onClick={() => navigate('/games/create')}>
           <Plus className="mr-2 h-4 w-4" />
           Add Game
         </Button>
@@ -234,7 +168,7 @@ export const Games: React.FC = () => {
             </TableHeader>
             <TableBody>
               {games.map((game) => (
-                <TableRow key={game.id}>
+                <TableRow key={game._id}>
                   <TableCell className="font-medium">
                     {GAME_TYPES.find((t) => t.value === game.type)?.label || game.type}
                   </TableCell>
@@ -256,14 +190,14 @@ export const Games: React.FC = () => {
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => handleOpenDialog(game)}
+                      onClick={() => navigate(`/games/edit/${game._id}`)}
                     >
                       <Pencil className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      onClick={() => handleDelete(game.id)}
+                      onClick={() => handleDelete(game._id)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -274,96 +208,6 @@ export const Games: React.FC = () => {
           </Table>
         </CardContent>
       </Card>
-
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingGame ? 'Edit Game' : 'Create New Game'}</DialogTitle>
-            <DialogDescription>
-              {editingGame ? 'Update game details below' : 'Enter details for the new game'}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="type">Game Type</Label>
-                <Select
-                  id="type"
-                  value={formData.type}
-                  onChange={(e) =>
-                    setFormData({ ...formData, type: e.target.value as Game['type'] })
-                  }
-                  required
-                >
-                  {GAME_TYPES.map((type) => (
-                    <option key={type.value} value={type.value}>
-                      {type.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="difficulty">Difficulty</Label>
-                <Select
-                  id="difficulty"
-                  value={formData.difficulty}
-                  onChange={(e) =>
-                    setFormData({ ...formData, difficulty: e.target.value as Game['difficulty'] })
-                  }
-                  required
-                >
-                  {DIFFICULTIES.map((diff) => (
-                    <option key={diff.value} value={diff.value}>
-                      {diff.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="points">Points</Label>
-              <Input
-                id="points"
-                type="number"
-                value={formData.points}
-                onChange={(e) => setFormData({ ...formData, points: parseInt(e.target.value) })}
-                required
-                min="1"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="content">Content (JSON)</Label>
-              <Textarea
-                id="content"
-                value={formData.content}
-                onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                required
-                rows={8}
-                className="font-mono text-xs"
-                placeholder='{"question": "...", "options": [...]}'
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="correctAnswer">Correct Answer (JSON)</Label>
-              <Textarea
-                id="correctAnswer"
-                value={formData.correctAnswer}
-                onChange={(e) => setFormData({ ...formData, correctAnswer: e.target.value })}
-                required
-                rows={4}
-                className="font-mono text-xs"
-                placeholder='{"answer": "..."}'
-              />
-            </div>
-            <div className="flex gap-2 justify-end">
-              <Button type="button" variant="outline" onClick={handleCloseDialog}>
-                Cancel
-              </Button>
-              <Button type="submit">{editingGame ? 'Update' : 'Create'}</Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };

@@ -7,6 +7,8 @@ import { Register } from '@/pages/Register';
 import { Dashboard } from '@/pages/Dashboard';
 import { Users } from '@/pages/Users';
 import { Games } from '@/pages/Games';
+import { CreateGame } from '@/pages/CreateGame';
+import { EditGame } from '@/pages/EditGame';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -68,6 +70,22 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Games />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/games/create"
+        element={
+          <ProtectedRoute>
+            <CreateGame />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/games/edit/:id"
+        element={
+          <ProtectedRoute>
+            <EditGame />
           </ProtectedRoute>
         }
       />
