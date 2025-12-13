@@ -1,14 +1,38 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
-const s3Client = new S3Client({
-  region: import.meta.env.VITE_AWS_REGION || '',
-  credentials: {
-    accessKeyId: import.meta.env.VITE_AWS_ACCESS_KEY_ID || '',
-    secretAccessKey: import.meta.env.VITE_AWS_SECRET_ACCESS_KEY || '',
-  },
-});
+// Lazy initialization of S3 client to avoid errors during module load
+let s3Client: S3Client | null = null;
 
-const bucketName = import.meta.env.VITE_AWS_S3_BUCKET_NAME || '';
+const getS3Client = (): S3Client => {
+  if (!s3Client) {
+    const region = import.meta.env.VITE_AWS_REGION;
+    const accessKeyId = import.meta.env.VITE_AWS_ACCESS_KEY_ID;
+    const secretAccessKey = import.meta.env.VITE_AWS_SECRET_ACCESS_KEY;
+
+    if (!region || !accessKeyId || !secretAccessKey) {
+      throw new Error(
+        'AWS credentials are not configured. Please check your environment variables.'
+      );
+    }
+
+    s3Client = new S3Client({
+      region,
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
+    });
+  }
+  return s3Client;
+};
+
+const getBucketName = (): string => {
+  const bucketName = import.meta.env.VITE_AWS_S3_BUCKET_NAME;
+  if (!bucketName) {
+    throw new Error('AWS S3 bucket name is not configured.');
+  }
+  return bucketName;
+};
 
 export interface S3UploadProgress {
   loaded: number;
@@ -35,6 +59,11 @@ export const uploadVideoToS3 = async (
       };
     }
 
+    // Get S3 client and bucket name
+    const client = getS3Client();
+    const bucketName = getBucketName();
+    const region = import.meta.env.VITE_AWS_REGION;
+
     // Generate unique filename
     const timestamp = Date.now();
     const randomString = Math.random().toString(36).substring(7);
@@ -49,10 +78,10 @@ export const uploadVideoToS3 = async (
       ContentType: file.type,
     });
 
-    await s3Client.send(command);
+    await client.send(command);
 
     // Construct the public URL
-    const url = `https://${bucketName}.s3.${import.meta.env.VITE_AWS_REGION}.amazonaws.com/${fileName}`;
+    const url = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
 
     // Simulate progress for better UX
     if (onProgress) {
@@ -85,6 +114,11 @@ export const uploadImageToS3 = async (
       };
     }
 
+    // Get S3 client and bucket name
+    const client = getS3Client();
+    const bucketName = getBucketName();
+    const region = import.meta.env.VITE_AWS_REGION;
+
     // Generate unique filename
     const timestamp = Date.now();
     const randomString = Math.random().toString(36).substring(7);
@@ -99,10 +133,10 @@ export const uploadImageToS3 = async (
       ContentType: file.type,
     });
 
-    await s3Client.send(command);
+    await client.send(command);
 
     // Construct the public URL
-    const url = `https://${bucketName}.s3.${import.meta.env.VITE_AWS_REGION}.amazonaws.com/${fileName}`;
+    const url = `https://${bucketName}.s3.${region}.amazonaws.com/${fileName}`;
 
     // Simulate progress for better UX
     if (onProgress) {
