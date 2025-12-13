@@ -93,6 +93,37 @@ export interface UserStats {
   currentLevel?: number;
 }
 
+// Course Types
+export interface CourseVideo {
+  title: string;
+  description: string;
+  video_url: string;
+  tests: CourseTest[];
+}
+
+export interface CourseTest {
+  question: string;
+  options: string[];
+  correct_answer: string;
+  points: number;
+}
+
+export interface Course {
+  _id: string;
+  title: string;
+  description: string;
+  level: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  thumbnail: string;
+  duration: number;
+  introduction_video: string;
+  introduction_text: string;
+  course_videos: CourseVideo[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // API Client
 export const api = {
   // Auth
@@ -257,6 +288,59 @@ export const api = {
         headers: getAuthHeader(),
       });
       return handleResponse<UserStats>(response);
+    },
+  },
+
+  // Courses
+  courses: {
+    getAll: async (params?: { level?: number; difficulty?: string }): Promise<Course[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.level) queryParams.append('level', params.level.toString());
+      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
+
+      const response = await fetch(`${API_BASE_URL}/courses?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<Course[]>(response);
+    },
+
+    getById: async (id: string): Promise<Course> => {
+      const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<Course>(response);
+    },
+
+    create: async (courseData: Omit<Course, '_id' | 'createdAt' | 'updatedAt'>): Promise<Course> => {
+      const response = await fetch(`${API_BASE_URL}/courses`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(courseData),
+      });
+      return handleResponse<Course>(response);
+    },
+
+    update: async (id: string, courseData: Partial<Omit<Course, '_id' | 'createdAt' | 'updatedAt'>>): Promise<Course> => {
+      const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(courseData),
+      });
+      return handleResponse<Course>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
     },
   },
 };
