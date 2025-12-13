@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Upload, Plus, Trash2, Loader2 } from 'lucide-react';
+import { Select } from '@/components/ui/select';
+import { ArrowLeft, Plus, Trash2, Loader2 } from 'lucide-react';
 
 export const CreateCourse: React.FC = () => {
   const navigate = useNavigate();
@@ -233,19 +233,15 @@ export const CreateCourse: React.FC = () => {
               <div className="space-y-2">
                 <Label htmlFor="difficulty">Difficulty</Label>
                 <Select
+                  id="difficulty"
                   value={formData.difficulty}
-                  onValueChange={(value: 'easy' | 'medium' | 'hard') =>
-                    setFormData({ ...formData, difficulty: value })
+                  onChange={(e) =>
+                    setFormData({ ...formData, difficulty: e.target.value as 'easy' | 'medium' | 'hard' })
                   }
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="easy">Easy</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="hard">Hard</SelectItem>
-                  </SelectContent>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
                 </Select>
               </div>
               <div className="space-y-2">

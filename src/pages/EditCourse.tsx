@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, type Course, type CourseVideo } from '@/lib/api';
+import { api, ApiError, type CourseVideo } from '@/lib/api';
 import { uploadVideoToS3, uploadImageToS3 } from '@/utils/s3Upload';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select } from '@/components/ui/select';
 import { ArrowLeft, Plus, Trash2, Loader2 } from 'lucide-react';
 
 export const EditCourse: React.FC = () => {
@@ -282,19 +282,15 @@ export const EditCourse: React.FC = () => {
               <div className="space-y-2">
                 <Label htmlFor="difficulty">Difficulty</Label>
                 <Select
+                  id="difficulty"
                   value={formData.difficulty}
-                  onValueChange={(value: 'easy' | 'medium' | 'hard') =>
-                    setFormData({ ...formData, difficulty: value })
+                  onChange={(e) =>
+                    setFormData({ ...formData, difficulty: e.target.value as 'easy' | 'medium' | 'hard' })
                   }
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="easy">Easy</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="hard">Hard</SelectItem>
-                  </SelectContent>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
                 </Select>
               </div>
               <div className="space-y-2">
@@ -338,16 +334,12 @@ export const EditCourse: React.FC = () => {
             <div className="space-y-2">
               <Label htmlFor="isActive">Status</Label>
               <Select
+                id="isActive"
                 value={formData.isActive ? 'active' : 'inactive'}
-                onValueChange={(value) => setFormData({ ...formData, isActive: value === 'active' })}
+                onChange={(e) => setFormData({ ...formData, isActive: e.target.value === 'active' })}
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
               </Select>
             </div>
           </CardContent>
