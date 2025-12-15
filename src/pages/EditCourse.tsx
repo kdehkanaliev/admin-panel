@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, type CourseVideo } from '@/lib/api';
-import { uploadVideoToS3, uploadImageToS3 } from '@/utils/s3Upload';
+import { api, ApiError, type CourseVideo, type CourseTest } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { ArrowLeft, Plus, Trash2, Loader2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList } from 'lucide-react';
+import { VideoTestManager } from '@/components/VideoTestManager';
 
 export const EditCourse: React.FC = () => {
   const navigate = useNavigate();
@@ -16,26 +16,33 @@ export const EditCourse: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
 
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     level: 1,
     difficulty: 'easy' as 'easy' | 'medium' | 'hard',
-    thumbnail: '',
     duration: 0,
-    introduction_video: '',
     introduction_text: '',
     isActive: true,
+    thumbnail: '', // Existing URL
+    introduction_video: '', // Existing URL
   });
+
+  // File states (only set if user uploads new files)
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [introVideoFile, setIntroVideoFile] = useState<File | null>(null);
 
   const [courseVideos, setCourseVideos] = useState<CourseVideo[]>([]);
   const [currentVideo, setCurrentVideo] = useState({
     title: '',
     description: '',
-    video_url: '',
+    videoFile: null as File | null,
+    tests: [] as CourseTest[],
   });
+  const [videoFiles, setVideoFiles] = useState<File[]>([]);
+  // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
+  const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -71,98 +78,84 @@ export const EditCourse: React.FC = () => {
     }
   };
 
-  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    try {
-      setUploadProgress({ ...uploadProgress, thumbnail: 0 });
-      const result = await uploadImageToS3(file, (progress) => {
-        setUploadProgress({ ...uploadProgress, thumbnail: progress.percentage });
-      });
-
-      if (result.success && result.url) {
-        setFormData({ ...formData, thumbnail: result.url });
-        setError('');
-      } else {
-        setError(result.error || 'Failed to upload thumbnail');
-      }
-    } catch (err) {
-      setError('Failed to upload thumbnail');
-    } finally {
-      setUploadProgress({ ...uploadProgress, thumbnail: 100 });
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file');
+      return;
     }
+
+    setThumbnailFile(file);
+    setError('');
   };
 
-  const handleIntroVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleIntroVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    try {
-      setUploadProgress({ ...uploadProgress, intro_video: 0 });
-      const result = await uploadVideoToS3(file, (progress) => {
-        setUploadProgress({ ...uploadProgress, intro_video: progress.percentage });
-      });
-
-      if (result.success && result.url) {
-        setFormData({ ...formData, introduction_video: result.url });
-        setError('');
-      } else {
-        setError(result.error || 'Failed to upload introduction video');
-      }
-    } catch (err) {
-      setError('Failed to upload introduction video');
-    } finally {
-      setUploadProgress({ ...uploadProgress, intro_video: 100 });
+    if (!file.type.startsWith('video/')) {
+      setError('Please select a video file');
+      return;
     }
+
+    setIntroVideoFile(file);
+    setError('');
   };
 
-  const handleCourseVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCourseVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    try {
-      setUploadProgress({ ...uploadProgress, course_video: 0 });
-      const result = await uploadVideoToS3(file, (progress) => {
-        setUploadProgress({ ...uploadProgress, course_video: progress.percentage });
-      });
-
-      if (result.success && result.url) {
-        setCurrentVideo({ ...currentVideo, video_url: result.url });
-        setError('');
-      } else {
-        setError(result.error || 'Failed to upload course video');
-      }
-    } catch (err) {
-      setError('Failed to upload course video');
-    } finally {
-      setUploadProgress({ ...uploadProgress, course_video: 100 });
+    if (!file.type.startsWith('video/')) {
+      setError('Please select a video file');
+      return;
     }
+
+    setCurrentVideo(prev => ({ ...prev, videoFile: file }));
+    setError('');
   };
 
   const handleAddCourseVideo = () => {
-    if (!currentVideo.title || !currentVideo.video_url) {
-      setError('Please provide video title and upload the video');
+    if (!currentVideo.title || !currentVideo.videoFile) {
+      setError('Please provide video title and select a video file');
       return;
     }
+
+    // Store the file
+    setVideoFiles([...videoFiles, currentVideo.videoFile]);
 
     setCourseVideos([
       ...courseVideos,
       {
-        ...currentVideo,
-        tests: [],
-      },
+        title: currentVideo.title,
+        description: currentVideo.description,
+        video_url: currentVideo.videoFile.name, // Temporary name
+        tests: currentVideo.tests, // Include tests from currentVideo
+      } as CourseVideo,
     ]);
 
     setCurrentVideo({
       title: '',
       description: '',
-      video_url: '',
+      videoFile: null,
+      tests: [],
     });
     setError('');
   };
 
   const handleRemoveCourseVideo = (index: number) => {
+    const video = courseVideos[index];
+
+    // If this video has a URL (existing video), just remove it from the list
+    // If this video is new (no full URL), also remove its file
+    if (!video.video_url.startsWith('http')) {
+      // This is a new video, find its index in videoFiles
+      const newVideoIndex = courseVideos.slice(0, index).filter(v => !v.video_url.startsWith('http')).length;
+      setVideoFiles(videoFiles.filter((_, i) => i !== newVideoIndex));
+    }
+
     setCourseVideos(courseVideos.filter((_, i) => i !== index));
   };
 
@@ -175,28 +168,53 @@ export const EditCourse: React.FC = () => {
       return;
     }
 
-    if (!formData.thumbnail) {
-      setError('Please upload a thumbnail image');
-      return;
-    }
-
-    if (!formData.introduction_video) {
-      setError('Please upload an introduction video');
-      return;
-    }
-
-    if (courseVideos.length === 0) {
-      setError('Please add at least one course video');
-      return;
-    }
-
     try {
       setIsSubmitting(true);
 
-      await api.courses.update(id, {
-        ...formData,
-        course_videos: courseVideos,
-      });
+      // Create FormData
+      const formDataToSend = new FormData();
+
+      // Add basic fields
+      formDataToSend.append('title', formData.title);
+      formDataToSend.append('description', formData.description);
+      formDataToSend.append('level', formData.level.toString());
+      formDataToSend.append('difficulty', formData.difficulty);
+      formDataToSend.append('duration', formData.duration.toString());
+      formDataToSend.append('introduction_text', formData.introduction_text);
+
+      // Add files only if they were changed
+      if (thumbnailFile) {
+        formDataToSend.append('thumbnail', thumbnailFile);
+      }
+      if (introVideoFile) {
+        formDataToSend.append('introduction_video', introVideoFile);
+      }
+
+      // Add new course video files (if any)
+      if (videoFiles.length > 0) {
+        videoFiles.forEach(file => {
+          formDataToSend.append('course_videos', file);
+        });
+
+        // Add course videos metadata
+        const courseVideosData = courseVideos.map(video => ({
+          title: video.title,
+          description: video.description,
+          tests: video.tests,
+        }));
+        formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
+      } else {
+        // If no new videos, just send updated tests for existing videos
+        const courseVideosData = courseVideos.map(video => ({
+          title: video.title,
+          description: video.description,
+          video_url: video.video_url, // Keep existing URL
+          tests: video.tests,
+        }));
+        formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
+      }
+
+      await api.courses.update(id, formDataToSend);
 
       navigate('/courses');
     } catch (err) {
@@ -213,7 +231,7 @@ export const EditCourse: React.FC = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-muted-foreground">Loading course...</p>
+        <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
@@ -317,18 +335,15 @@ export const EditCourse: React.FC = () => {
                   />
                 </div>
               )}
-              <div className="flex items-center gap-4">
-                <Input
-                  id="thumbnail"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleThumbnailUpload}
-                  className="flex-1"
-                />
-                {uploadProgress.thumbnail !== undefined && uploadProgress.thumbnail < 100 && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-              </div>
+              <Input
+                id="thumbnail"
+                type="file"
+                accept="image/*"
+                onChange={handleThumbnailUpload}
+              />
+              {thumbnailFile && (
+                <p className="text-sm text-muted-foreground">New file selected: {thumbnailFile.name}</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -365,20 +380,19 @@ export const EditCourse: React.FC = () => {
             <div className="space-y-2">
               <Label htmlFor="intro_video">Introduction Video</Label>
               {formData.introduction_video && (
-                <p className="text-sm text-muted-foreground mb-2">Current: {formData.introduction_video.split('/').pop()}</p>
+                <p className="text-sm text-muted-foreground mb-2">
+                  Current: {formData.introduction_video.split('/').pop()}
+                </p>
               )}
-              <div className="flex items-center gap-4">
-                <Input
-                  id="intro_video"
-                  type="file"
-                  accept="video/*"
-                  onChange={handleIntroVideoUpload}
-                  className="flex-1"
-                />
-                {uploadProgress.intro_video !== undefined && uploadProgress.intro_video < 100 && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                )}
-              </div>
+              <Input
+                id="intro_video"
+                type="file"
+                accept="video/*"
+                onChange={handleIntroVideoUpload}
+              />
+              {introVideoFile && (
+                <p className="text-sm text-muted-foreground">New file selected: {introVideoFile.name}</p>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -415,22 +429,30 @@ export const EditCourse: React.FC = () => {
 
               <div className="space-y-2">
                 <Label htmlFor="video_file">Video File</Label>
-                <div className="flex items-center gap-4">
-                  <Input
-                    id="video_file"
-                    type="file"
-                    accept="video/*"
-                    onChange={handleCourseVideoUpload}
-                    className="flex-1"
-                  />
-                  {uploadProgress.course_video !== undefined &&
-                    uploadProgress.course_video < 100 && (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    )}
-                </div>
-                {currentVideo.video_url && (
-                  <p className="text-sm text-muted-foreground">Uploaded successfully</p>
+                <Input
+                  id="video_file"
+                  type="file"
+                  accept="video/*"
+                  onChange={handleCourseVideoUpload}
+                />
+                {currentVideo.videoFile && (
+                  <p className="text-sm text-muted-foreground">Selected: {currentVideo.videoFile.name}</p>
                 )}
+              </div>
+
+              <div className="space-y-2">
+                <Label>Quizzes</Label>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditingTestsForVideo('current')}
+                    className="flex-1"
+                  >
+                    <ClipboardList className="mr-2 h-4 w-4" />
+                    Manage Quizzes ({currentVideo.tests.length})
+                  </Button>
+                </div>
               </div>
 
               <Button type="button" onClick={handleAddCourseVideo} className="w-full">
@@ -448,20 +470,34 @@ export const EditCourse: React.FC = () => {
                       key={index}
                       className="flex items-center justify-between p-3 border rounded-lg"
                     >
-                      <div>
+                      <div className="flex-1">
                         <p className="font-medium">{video.title}</p>
                         {video.description && (
                           <p className="text-sm text-muted-foreground">{video.description}</p>
                         )}
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {video.tests.length} test{video.tests.length !== 1 ? 's' : ''}
+                        </p>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleRemoveCourseVideo(index)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditingTestsForVideo(index)}
+                        >
+                          <ClipboardList className="mr-2 h-4 w-4" />
+                          Manage Quizzes
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveCourseVideo(index)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -486,6 +522,36 @@ export const EditCourse: React.FC = () => {
           </Button>
         </div>
       </form>
+
+      {editingTestsForVideo !== null && (
+        <VideoTestManager
+          videoTitle={
+            editingTestsForVideo === 'current'
+              ? currentVideo.title || 'New Video'
+              : courseVideos[editingTestsForVideo].title
+          }
+          tests={
+            editingTestsForVideo === 'current'
+              ? currentVideo.tests
+              : courseVideos[editingTestsForVideo].tests
+          }
+          onTestsChange={(tests) => {
+            if (editingTestsForVideo === 'current') {
+              setCurrentVideo(prev => ({ ...prev, tests }));
+            } else {
+              setCourseVideos(prev => {
+                const updated = [...prev];
+                updated[editingTestsForVideo] = {
+                  ...updated[editingTestsForVideo],
+                  tests,
+                };
+                return updated;
+              });
+            }
+          }}
+          onClose={() => setEditingTestsForVideo(null)}
+        />
+      )}
     </div>
   );
 };

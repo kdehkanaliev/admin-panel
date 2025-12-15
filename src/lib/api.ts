@@ -101,12 +101,27 @@ export interface CourseVideo {
   tests: CourseTest[];
 }
 
-export interface CourseTest {
+export interface MatchingPair {
+  image_url: string;
+  text: string;
+}
+
+export interface MultipleChoiceTest {
+  type: 'multiple_choice';
   question: string;
   options: string[];
   correct_answer: string;
   points: number;
 }
+
+export interface MatchingTest {
+  type: 'matching';
+  question: string;
+  pairs: MatchingPair[];
+  points: number;
+}
+
+export type CourseTest = MultipleChoiceTest | MatchingTest;
 
 export interface Course {
   _id: string;
@@ -311,26 +326,20 @@ export const api = {
       return handleResponse<Course>(response);
     },
 
-    create: async (courseData: Omit<Course, '_id' | 'createdAt' | 'updatedAt'>): Promise<Course> => {
+    create: async (formData: FormData): Promise<Course> => {
       const response = await fetch(`${API_BASE_URL}/courses`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeader(),
-        },
-        body: JSON.stringify(courseData),
+        headers: getAuthHeader(),
+        body: formData,
       });
       return handleResponse<Course>(response);
     },
 
-    update: async (id: string, courseData: Partial<Omit<Course, '_id' | 'createdAt' | 'updatedAt'>>): Promise<Course> => {
+    update: async (id: string, formData: FormData): Promise<Course> => {
       const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeader(),
-        },
-        body: JSON.stringify(courseData),
+        headers: getAuthHeader(),
+        body: formData,
       });
       return handleResponse<Course>(response);
     },
