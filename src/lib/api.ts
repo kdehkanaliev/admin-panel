@@ -166,14 +166,24 @@ export const api = {
       const response = await fetch(`${API_BASE_URL}/users`, {
         headers: getAuthHeader(),
       });
-      return handleResponse<User[]>(response);
+      const users = await handleResponse<User[]>(response);
+      // Normalize id to _id if backend returns id instead of _id
+      return users.map(user => ({
+        ...user,
+        _id: user._id || (user as any).id,
+      }));
     },
 
     getById: async (id: string): Promise<User> => {
       const response = await fetch(`${API_BASE_URL}/users/${id}`, {
         headers: getAuthHeader(),
       });
-      return handleResponse<User>(response);
+      const user = await handleResponse<User>(response);
+      // Normalize id to _id if backend returns id instead of _id
+      return {
+        ...user,
+        _id: user._id || (user as any).id,
+      };
     },
 
     create: async (userData: Partial<User> & { password: string }): Promise<LoginResponse> => {
@@ -219,14 +229,24 @@ export const api = {
       const response = await fetch(`${API_BASE_URL}/games?${queryParams}`, {
         headers: getAuthHeader(),
       });
-      return handleResponse<Game[]>(response);
+      const games = await handleResponse<Game[]>(response);
+      // Normalize id to _id if backend returns id instead of _id
+      return games.map(game => ({
+        ...game,
+        _id: game._id || (game as any).id,
+      }));
     },
 
     getById: async (id: string): Promise<Game> => {
       const response = await fetch(`${API_BASE_URL}/games/${id}`, {
         headers: getAuthHeader(),
       });
-      return handleResponse<Game>(response);
+      const game = await handleResponse<Game>(response);
+      // Normalize id to _id if backend returns id instead of _id
+      return {
+        ...game,
+        _id: game._id || (game as any).id,
+      };
     },
 
     create: async (gameData: Omit<Game, '_id'>): Promise<Game> => {

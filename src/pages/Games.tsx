@@ -85,8 +85,6 @@ export const Games: React.FC = () => {
     );
   }
 
-  console.log("Rendering Games component with games:", games);
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
