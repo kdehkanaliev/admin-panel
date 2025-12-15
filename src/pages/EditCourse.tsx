@@ -168,6 +168,20 @@ export const EditCourse: React.FC = () => {
       return;
     }
 
+    // Auto-add current video if it has title and file
+    let finalCourseVideos = [...courseVideos];
+    let finalVideoFiles = [...videoFiles];
+
+    if (currentVideo.title && currentVideo.videoFile) {
+      finalVideoFiles.push(currentVideo.videoFile);
+      finalCourseVideos.push({
+        title: currentVideo.title,
+        description: currentVideo.description,
+        video_url: currentVideo.videoFile.name,
+        tests: currentVideo.tests,
+      } as CourseVideo);
+    }
+
     try {
       setIsSubmitting(true);
 
@@ -191,13 +205,13 @@ export const EditCourse: React.FC = () => {
       }
 
       // Add new course video files (if any)
-      if (videoFiles.length > 0) {
-        videoFiles.forEach(file => {
+      if (finalVideoFiles.length > 0) {
+        finalVideoFiles.forEach(file => {
           formDataToSend.append('course_videos', file);
         });
 
         // Add course videos metadata
-        const courseVideosData = courseVideos.map(video => ({
+        const courseVideosData = finalCourseVideos.map(video => ({
           title: video.title,
           description: video.description,
           tests: video.tests,
@@ -205,7 +219,7 @@ export const EditCourse: React.FC = () => {
         formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
       } else {
         // If no new videos, just send updated tests for existing videos
-        const courseVideosData = courseVideos.map(video => ({
+        const courseVideosData = finalCourseVideos.map(video => ({
           title: video.title,
           description: video.description,
           video_url: video.video_url, // Keep existing URL

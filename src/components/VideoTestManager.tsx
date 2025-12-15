@@ -76,8 +76,8 @@ export const VideoTestManager: React.FC<VideoTestManagerProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 overflow-y-auto p-4">
-      <div className="bg-background rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-background border-b p-6 flex items-center justify-between">
+      <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-white border-b p-6 flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold">Manage Quizzes</h2>
             <p className="text-muted-foreground">Video: {videoTitle}</p>
@@ -218,7 +218,7 @@ export const VideoTestManager: React.FC<VideoTestManagerProps> = ({
           </Card>
         </div>
 
-        <div className="sticky bottom-0 bg-background border-t p-6">
+        <div className="sticky bottom-0 bg-white border-t p-6">
           <Button onClick={onClose} className="w-full">
             Done
           </Button>

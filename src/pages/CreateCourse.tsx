@@ -128,7 +128,21 @@ export const CreateCourse: React.FC = () => {
       return;
     }
 
-    if (courseVideos.length === 0) {
+    // Auto-add current video if it has title and file
+    let finalCourseVideos = [...courseVideos];
+    let finalVideoFiles = [...videoFiles];
+
+    if (currentVideo.title && currentVideo.videoFile) {
+      finalVideoFiles.push(currentVideo.videoFile);
+      finalCourseVideos.push({
+        title: currentVideo.title,
+        description: currentVideo.description,
+        video_url: currentVideo.videoFile.name,
+        tests: currentVideo.tests,
+      } as CourseVideo);
+    }
+
+    if (finalCourseVideos.length === 0) {
       setError('Please add at least one course video');
       return;
     }
@@ -152,12 +166,12 @@ export const CreateCourse: React.FC = () => {
       formDataToSend.append('introduction_video', introVideoFile);
 
       // Add course video files
-      videoFiles.forEach(file => {
+      finalVideoFiles.forEach(file => {
         formDataToSend.append('course_videos', file);
       });
 
       // Add course videos metadata
-      const courseVideosData = courseVideos.map(video => ({
+      const courseVideosData = finalCourseVideos.map(video => ({
         title: video.title,
         description: video.description,
         tests: video.tests,
