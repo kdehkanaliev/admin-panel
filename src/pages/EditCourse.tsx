@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
 
 export const EditCourse: React.FC = () => {
@@ -44,6 +44,16 @@ export const EditCourse: React.FC = () => {
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
   const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
 
+  // State for editing existing videos
+  const [editingVideoIndex, setEditingVideoIndex] = useState<number | null>(null);
+  const [editingVideoData, setEditingVideoData] = useState({
+    title: '',
+    description: '',
+    newVideoFile: null as File | null,
+  });
+  // Track replacement files for existing videos (keyed by original video_url)
+  const [replacementVideoFiles, setReplacementVideoFiles] = useState<Map<string, File>>(new Map());
+
   useEffect(() => {
     if (id) {
       loadCourse(id);
@@ -55,6 +65,7 @@ export const EditCourse: React.FC = () => {
       setIsLoading(true);
       setError('');
       const course = await api.courses.getById(courseId);
+
       setFormData({
         title: course.title,
         description: course.description,
@@ -66,13 +77,18 @@ export const EditCourse: React.FC = () => {
         introduction_text: course.introduction_text || '',
         isActive: course.isActive,
       });
+
+      // Check for different possible field names for videos
+      const videosFromApi = course.course_videos || (course as any).videos || (course as any).courseVideos || [];
+
       // Ensure each video has a properly initialized tests array
-      const normalizedVideos = (course.course_videos || []).map(video => ({
+      const normalizedVideos = videosFromApi.map((video: any) => ({
         title: video.title || '',
         description: video.description || '',
-        video_url: video.video_url || '',
+        video_url: video.video_url || video.videoUrl || video.url || '',
         tests: Array.isArray(video.tests) ? video.tests : [],
       }));
+
       setCourseVideos(normalizedVideos);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -161,9 +177,73 @@ export const EditCourse: React.FC = () => {
       // This is a new video, find its index in videoFiles
       const newVideoIndex = courseVideos.slice(0, index).filter(v => !v.video_url.startsWith('http')).length;
       setVideoFiles(videoFiles.filter((_, i) => i !== newVideoIndex));
+    } else {
+      // Remove any replacement file for this video
+      const newReplacements = new Map(replacementVideoFiles);
+      newReplacements.delete(video.video_url);
+      setReplacementVideoFiles(newReplacements);
     }
 
     setCourseVideos(courseVideos.filter((_, i) => i !== index));
+  };
+
+  // Start editing an existing video
+  const handleStartEditVideo = (index: number) => {
+    const video = courseVideos[index];
+    setEditingVideoIndex(index);
+    setEditingVideoData({
+      title: video.title,
+      description: video.description,
+      newVideoFile: null,
+    });
+  };
+
+  // Cancel editing
+  const handleCancelEditVideo = () => {
+    setEditingVideoIndex(null);
+    setEditingVideoData({
+      title: '',
+      description: '',
+      newVideoFile: null,
+    });
+  };
+
+  // Save edited video
+  const handleSaveEditVideo = () => {
+    if (editingVideoIndex === null) return;
+
+    const video = courseVideos[editingVideoIndex];
+    const updatedVideos = [...courseVideos];
+
+    updatedVideos[editingVideoIndex] = {
+      ...video,
+      title: editingVideoData.title,
+      description: editingVideoData.description,
+    };
+
+    // If a new video file was selected, track it for replacement
+    if (editingVideoData.newVideoFile && video.video_url.startsWith('http')) {
+      const newReplacements = new Map(replacementVideoFiles);
+      newReplacements.set(video.video_url, editingVideoData.newVideoFile);
+      setReplacementVideoFiles(newReplacements);
+    }
+
+    setCourseVideos(updatedVideos);
+    handleCancelEditVideo();
+  };
+
+  // Handle video file selection for editing existing video
+  const handleEditVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('video/')) {
+      setError('Please select a video file');
+      return;
+    }
+
+    setEditingVideoData(prev => ({ ...prev, newVideoFile: file }));
+    setError('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -212,25 +292,64 @@ export const EditCourse: React.FC = () => {
         formDataToSend.append('introduction_video', introVideoFile);
       }
 
-      // Add new course video files (if any)
-      if (finalVideoFiles.length > 0) {
-        finalVideoFiles.forEach(file => {
-          formDataToSend.append('course_videos', file);
-        });
-      }
+      // Build the course videos data and files list
+      // We need to handle three cases:
+      // 1. Existing videos without replacement - keep their video_url
+      // 2. Existing videos with replacement - upload new file
+      // 3. New videos - upload new file
+      const courseVideosData: Array<{
+        title: string;
+        description: string;
+        video_url?: string;
+        tests: CourseTest[];
+      }> = [];
 
-      // Always send course videos metadata with proper video_url handling
-      // - Existing videos (with http URLs) keep their URLs
-      // - New videos (without http URLs) will be assigned URLs by backend after file upload
-      const courseVideosData = finalCourseVideos.map(video => {
+      const allVideoFiles: File[] = [];
+
+      // Track index for new videos (those without http URL)
+      let newVideoIndex = 0;
+
+      finalCourseVideos.forEach((video) => {
         const isExistingVideo = video.video_url && video.video_url.startsWith('http');
-        return {
-          title: video.title,
-          description: video.description,
-          video_url: isExistingVideo ? video.video_url : undefined, // Keep existing URL or let backend assign
-          tests: video.tests || [],
-        };
+        const hasReplacement = isExistingVideo && replacementVideoFiles.has(video.video_url);
+
+        if (isExistingVideo && !hasReplacement) {
+          // Existing video without replacement - keep the URL
+          courseVideosData.push({
+            title: video.title,
+            description: video.description,
+            video_url: video.video_url,
+            tests: video.tests || [],
+          });
+        } else if (isExistingVideo && hasReplacement) {
+          // Existing video with replacement - upload new file, don't include video_url
+          const replacementFile = replacementVideoFiles.get(video.video_url)!;
+          allVideoFiles.push(replacementFile);
+          courseVideosData.push({
+            title: video.title,
+            description: video.description,
+            // video_url omitted - backend will assign from uploaded file
+            tests: video.tests || [],
+          });
+        } else {
+          // New video - upload file
+          allVideoFiles.push(finalVideoFiles[newVideoIndex]);
+          newVideoIndex++;
+          courseVideosData.push({
+            title: video.title,
+            description: video.description,
+            // video_url omitted - backend will assign from uploaded file
+            tests: video.tests || [],
+          });
+        }
       });
+
+      // Add all video files (replacements + new videos)
+      allVideoFiles.forEach(file => {
+        formDataToSend.append('course_videos', file);
+      });
+
+      // Add course videos metadata
       formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
 
       await api.courses.update(id, formDataToSend);
@@ -483,40 +602,134 @@ export const EditCourse: React.FC = () => {
             {courseVideos.length > 0 && (
               <div className="space-y-2">
                 <Label>Course Videos ({courseVideos.length})</Label>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {courseVideos.map((video, index) => (
                     <div
                       key={index}
-                      className="flex items-center justify-between p-3 border rounded-lg"
+                      className="p-4 border rounded-lg"
                     >
-                      <div className="flex-1">
-                        <p className="font-medium">{video.title || 'Untitled Video'}</p>
-                        {video.description && (
-                          <p className="text-sm text-muted-foreground">{video.description}</p>
-                        )}
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {(video.tests || []).length} test{(video.tests || []).length !== 1 ? 's' : ''}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditingTestsForVideo(index)}
-                        >
-                          <ClipboardList className="mr-2 h-4 w-4" />
-                          Manage Quizzes
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveCourseVideo(index)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
+                      {editingVideoIndex === index ? (
+                        // Edit mode
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-sm text-muted-foreground">Editing Video #{index + 1}</span>
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleCancelEditVideo}
+                              >
+                                <X className="mr-1 h-4 w-4" />
+                                Cancel
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="default"
+                                size="sm"
+                                onClick={handleSaveEditVideo}
+                              >
+                                <Check className="mr-1 h-4 w-4" />
+                                Save
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>Title</Label>
+                            <Input
+                              value={editingVideoData.title}
+                              onChange={(e) => setEditingVideoData(prev => ({ ...prev, title: e.target.value }))}
+                              placeholder="Video title"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>Description</Label>
+                            <Textarea
+                              value={editingVideoData.description}
+                              onChange={(e) => setEditingVideoData(prev => ({ ...prev, description: e.target.value }))}
+                              placeholder="Video description"
+                              rows={2}
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>Replace Video File (Optional)</Label>
+                            <Input
+                              type="file"
+                              accept="video/*"
+                              onChange={handleEditVideoFileChange}
+                            />
+                            {editingVideoData.newVideoFile && (
+                              <p className="text-sm text-green-600">
+                                New file selected: {editingVideoData.newVideoFile.name}
+                              </p>
+                            )}
+                            {!editingVideoData.newVideoFile && video.video_url && (
+                              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                <Video className="h-3 w-3" />
+                                Current: {video.video_url.split('/').pop()}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        // View mode
+                        <div className="flex items-center justify-between">
+                          <div className="flex-1">
+                            <p className="font-medium">{video.title || 'Untitled Video'}</p>
+                            {video.description && (
+                              <p className="text-sm text-muted-foreground">{video.description}</p>
+                            )}
+                            <div className="flex items-center gap-3 mt-1">
+                              <p className="text-xs text-muted-foreground">
+                                {(video.tests || []).length} test{(video.tests || []).length !== 1 ? 's' : ''}
+                              </p>
+                              {video.video_url && video.video_url.startsWith('http') && (
+                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <Video className="h-3 w-3" />
+                                  {replacementVideoFiles.has(video.video_url) ? (
+                                    <span className="text-green-600">
+                                      Will replace: {replacementVideoFiles.get(video.video_url)?.name}
+                                    </span>
+                                  ) : (
+                                    video.video_url.split('/').pop()
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleStartEditVideo(index)}
+                            >
+                              <Pencil className="mr-1 h-4 w-4" />
+                              Edit
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setEditingTestsForVideo(index)}
+                            >
+                              <ClipboardList className="mr-1 h-4 w-4" />
+                              Quizzes
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveCourseVideo(index)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

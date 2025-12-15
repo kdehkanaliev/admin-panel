@@ -144,7 +144,7 @@ export const Courses: React.FC = () => {
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <Play className="h-3 w-3" />
-                        {course.course_videos.length}
+                        {(course.course_videos || []).length}
                       </div>
                     </TableCell>
                     <TableCell>
