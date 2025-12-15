@@ -160,6 +160,7 @@ export const CreateCourse: React.FC = () => {
       formDataToSend.append('difficulty', formData.difficulty);
       formDataToSend.append('duration', formData.duration.toString());
       formDataToSend.append('introduction_text', formData.introduction_text);
+      formDataToSend.append('isActive', formData.isActive.toString());
 
       // Add files
       formDataToSend.append('thumbnail', thumbnailFile);
@@ -174,7 +175,7 @@ export const CreateCourse: React.FC = () => {
       const courseVideosData = finalCourseVideos.map(video => ({
         title: video.title,
         description: video.description,
-        tests: video.tests,
+        tests: video.tests || [],
       }));
       formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
 
@@ -401,12 +402,12 @@ export const CreateCourse: React.FC = () => {
                       className="flex items-center justify-between p-3 border rounded-lg"
                     >
                       <div className="flex-1">
-                        <p className="font-medium">{video.title}</p>
+                        <p className="font-medium">{video.title || 'Untitled Video'}</p>
                         {video.description && (
                           <p className="text-sm text-muted-foreground">{video.description}</p>
                         )}
                         <p className="text-xs text-muted-foreground mt-1">
-                          {video.tests.length} test{video.tests.length !== 1 ? 's' : ''}
+                          {(video.tests || []).length} test{(video.tests || []).length !== 1 ? 's' : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -458,12 +459,12 @@ export const CreateCourse: React.FC = () => {
           videoTitle={
             editingTestsForVideo === 'current'
               ? currentVideo.title || 'New Video'
-              : courseVideos[editingTestsForVideo].title
+              : courseVideos[editingTestsForVideo]?.title || 'Untitled Video'
           }
           tests={
             editingTestsForVideo === 'current'
-              ? currentVideo.tests
-              : courseVideos[editingTestsForVideo].tests
+              ? currentVideo.tests || []
+              : courseVideos[editingTestsForVideo]?.tests || []
           }
           onTestsChange={(tests) => {
             if (editingTestsForVideo === 'current') {
@@ -471,10 +472,12 @@ export const CreateCourse: React.FC = () => {
             } else {
               setCourseVideos(prev => {
                 const updated = [...prev];
-                updated[editingTestsForVideo] = {
-                  ...updated[editingTestsForVideo],
-                  tests,
-                };
+                if (updated[editingTestsForVideo]) {
+                  updated[editingTestsForVideo] = {
+                    ...updated[editingTestsForVideo],
+                    tests,
+                  };
+                }
                 return updated;
               });
             }

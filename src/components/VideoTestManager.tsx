@@ -17,10 +17,13 @@ interface VideoTestManagerProps {
 
 export const VideoTestManager: React.FC<VideoTestManagerProps> = ({
   videoTitle,
-  tests,
+  tests: testsProp,
   onTestsChange,
   onClose,
 }) => {
+  // Ensure tests is always an array
+  const tests = Array.isArray(testsProp) ? testsProp : [];
+
   const [error, setError] = useState('');
 
   // Multiple Choice State
@@ -111,18 +114,18 @@ export const VideoTestManager: React.FC<VideoTestManagerProps> = ({
                         <span className="text-xs font-medium px-2 py-1 bg-primary/10 text-primary rounded">
                           {test.type === 'multiple_choice' ? 'Multiple Choice' : 'Matching'}
                         </span>
-                        <span className="text-xs text-muted-foreground">{test.points} points</span>
+                        <span className="text-xs text-muted-foreground">{test.points || 0} points</span>
                       </div>
-                      <p className="font-medium mb-2">{test.question}</p>
+                      <p className="font-medium mb-2">{test.question || 'No question'}</p>
                       {test.type === 'multiple_choice' && (
                         <div className="text-sm text-muted-foreground">
-                          <p>Options: {test.options.join(', ')}</p>
-                          <p>Correct: {test.correct_answer}</p>
+                          <p>Options: {(test.options || []).join(', ') || 'No options'}</p>
+                          <p>Correct: {test.correct_answer || 'Not set'}</p>
                         </div>
                       )}
                       {test.type === 'matching' && (
                         <div className="text-sm text-muted-foreground">
-                          <p>{test.pairs.length} pairs</p>
+                          <p>{(test.pairs || []).length} pairs</p>
                         </div>
                       )}
                     </div>

@@ -63,10 +63,17 @@ export const EditCourse: React.FC = () => {
         thumbnail: course.thumbnail,
         duration: course.duration,
         introduction_video: course.introduction_video,
-        introduction_text: course.introduction_text,
+        introduction_text: course.introduction_text || '',
         isActive: course.isActive,
       });
-      setCourseVideos(course.course_videos);
+      // Ensure each video has a properly initialized tests array
+      const normalizedVideos = (course.course_videos || []).map(video => ({
+        title: video.title || '',
+        description: video.description || '',
+        video_url: video.video_url || '',
+        tests: Array.isArray(video.tests) ? video.tests : [],
+      }));
+      setCourseVideos(normalizedVideos);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -195,6 +202,7 @@ export const EditCourse: React.FC = () => {
       formDataToSend.append('difficulty', formData.difficulty);
       formDataToSend.append('duration', formData.duration.toString());
       formDataToSend.append('introduction_text', formData.introduction_text);
+      formDataToSend.append('isActive', formData.isActive.toString());
 
       // Add files only if they were changed
       if (thumbnailFile) {
@@ -209,24 +217,21 @@ export const EditCourse: React.FC = () => {
         finalVideoFiles.forEach(file => {
           formDataToSend.append('course_videos', file);
         });
-
-        // Add course videos metadata
-        const courseVideosData = finalCourseVideos.map(video => ({
-          title: video.title,
-          description: video.description,
-          tests: video.tests,
-        }));
-        formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
-      } else {
-        // If no new videos, just send updated tests for existing videos
-        const courseVideosData = finalCourseVideos.map(video => ({
-          title: video.title,
-          description: video.description,
-          video_url: video.video_url, // Keep existing URL
-          tests: video.tests,
-        }));
-        formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
       }
+
+      // Always send course videos metadata with proper video_url handling
+      // - Existing videos (with http URLs) keep their URLs
+      // - New videos (without http URLs) will be assigned URLs by backend after file upload
+      const courseVideosData = finalCourseVideos.map(video => {
+        const isExistingVideo = video.video_url && video.video_url.startsWith('http');
+        return {
+          title: video.title,
+          description: video.description,
+          video_url: isExistingVideo ? video.video_url : undefined, // Keep existing URL or let backend assign
+          tests: video.tests || [],
+        };
+      });
+      formDataToSend.append('course_videos_data', JSON.stringify(courseVideosData));
 
       await api.courses.update(id, formDataToSend);
 
@@ -485,12 +490,12 @@ export const EditCourse: React.FC = () => {
                       className="flex items-center justify-between p-3 border rounded-lg"
                     >
                       <div className="flex-1">
-                        <p className="font-medium">{video.title}</p>
+                        <p className="font-medium">{video.title || 'Untitled Video'}</p>
                         {video.description && (
                           <p className="text-sm text-muted-foreground">{video.description}</p>
                         )}
                         <p className="text-xs text-muted-foreground mt-1">
-                          {video.tests.length} test{video.tests.length !== 1 ? 's' : ''}
+                          {(video.tests || []).length} test{(video.tests || []).length !== 1 ? 's' : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -542,12 +547,12 @@ export const EditCourse: React.FC = () => {
           videoTitle={
             editingTestsForVideo === 'current'
               ? currentVideo.title || 'New Video'
-              : courseVideos[editingTestsForVideo].title
+              : courseVideos[editingTestsForVideo]?.title || 'Untitled Video'
           }
           tests={
             editingTestsForVideo === 'current'
-              ? currentVideo.tests
-              : courseVideos[editingTestsForVideo].tests
+              ? currentVideo.tests || []
+              : courseVideos[editingTestsForVideo]?.tests || []
           }
           onTestsChange={(tests) => {
             if (editingTestsForVideo === 'current') {
@@ -555,10 +560,12 @@ export const EditCourse: React.FC = () => {
             } else {
               setCourseVideos(prev => {
                 const updated = [...prev];
-                updated[editingTestsForVideo] = {
-                  ...updated[editingTestsForVideo],
-                  tests,
-                };
+                if (updated[editingTestsForVideo]) {
+                  updated[editingTestsForVideo] = {
+                    ...updated[editingTestsForVideo],
+                    tests,
+                  };
+                }
                 return updated;
               });
             }
