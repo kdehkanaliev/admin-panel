@@ -316,14 +316,24 @@ export const api = {
       const response = await fetch(`${API_BASE_URL}/courses?${queryParams}`, {
         headers: getAuthHeader(),
       });
-      return handleResponse<Course[]>(response);
+      const courses = await handleResponse<Course[]>(response);
+      // Normalize id to _id if backend returns id instead of _id
+      return courses.map(course => ({
+        ...course,
+        _id: course._id || (course as any).id,
+      }));
     },
 
     getById: async (id: string): Promise<Course> => {
       const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
         headers: getAuthHeader(),
       });
-      return handleResponse<Course>(response);
+      const course = await handleResponse<Course>(response);
+      // Normalize id to _id if backend returns id instead of _id
+      return {
+        ...course,
+        _id: course._id || (course as any).id,
+      };
     },
 
     create: async (formData: FormData): Promise<Course> => {
