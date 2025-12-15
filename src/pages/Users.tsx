@@ -90,7 +90,7 @@ export const Users: React.FC = () => {
           name: formData.name,
           age: formData.age,
         };
-        await api.users.update(editingUser.id, updateData);
+        await api.users.update(editingUser._id, updateData);
       } else {
         // Create new user
         await api.users.create({
@@ -157,7 +157,7 @@ export const Users: React.FC = () => {
             </TableHeader>
             <TableBody>
               {users.map((user) => (
-                <TableRow key={user.id}>
+                <TableRow key={user._id}>
                   <TableCell className="font-medium">{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell>{user.age}</TableCell>

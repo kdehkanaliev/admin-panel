@@ -43,7 +43,7 @@ function getAuthHeader(): HeadersInit {
 
 // User Types
 export interface User {
-  id: string;
+  _id: string;
   name: string;
   email: string;
   age: number;
@@ -73,7 +73,7 @@ export interface Game {
 
 // Progress Types
 export interface Progress {
-  id: string;
+  _id: string;
   userId: string;
   gameId: string;
   score: number;
@@ -229,7 +229,7 @@ export const api = {
       return handleResponse<Game>(response);
     },
 
-    create: async (gameData: Omit<Game, 'id'>): Promise<Game> => {
+    create: async (gameData: Omit<Game, '_id'>): Promise<Game> => {
       const response = await fetch(`${API_BASE_URL}/games`, {
         method: 'POST',
         headers: {
@@ -275,7 +275,7 @@ export const api = {
 
   // Progress
   progress: {
-    submit: async (progressData: Omit<Progress, 'id' | 'createdAt'>): Promise<Progress> => {
+    submit: async (progressData: Omit<Progress, '_id' | 'createdAt'>): Promise<Progress> => {
       const response = await fetch(`${API_BASE_URL}/progress`, {
         method: 'POST',
         headers: {
