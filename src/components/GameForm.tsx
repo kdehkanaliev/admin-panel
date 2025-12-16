@@ -1322,7 +1322,11 @@ const MatchingPairsForm: React.FC<{
 
   const grid: (number | null)[][] = content.grid || Array(4).fill(null).map(() => Array(4).fill(null));
   const cards: { id: number; image: string; name?: string }[] = content.cards || [];
-  const pairs: [number, number][][] = correctAnswer.pairs || [];
+
+  // Pairs can be either old format [[pos1], [pos2]] or new format { id, positions: [[pos1], [pos2]] }
+  type PairWithId = { id: number; positions: [number, number][] };
+  type LegacyPair = [number, number][];
+  const pairs: (PairWithId | LegacyPair)[] = correctAnswer.pairs || [];
 
   // Count how many times each card appears in the grid
   const getCardCount = (cardId: number): number => {
@@ -1356,7 +1360,8 @@ const MatchingPairsForm: React.FC<{
   const getPairIndex = (row: number, col: number): number => {
     for (let i = 0; i < pairs.length; i++) {
       const pair = pairs[i];
-      if (pair.some(pos => pos[0] === row && pos[1] === col)) {
+      const positions = 'positions' in pair ? pair.positions : pair; // Support both new and old format
+      if (positions.some((pos) => pos[0] === row && pos[1] === col)) {
         return i;
       }
     }
@@ -1390,8 +1395,9 @@ const MatchingPairsForm: React.FC<{
         // Check if same card (matching pair)
         const prevCardId = grid[prevRow][prevCol];
         if (prevCardId === cellCardId) {
-          // Valid pair - add to pairs
-          const newPairs = [...pairs, [[prevRow, prevCol], [row, col]]];
+          // Valid pair - add to pairs with card ID
+          const newPair = { id: cellCardId, positions: [[prevRow, prevCol], [row, col]] };
+          const newPairs = [...pairs, newPair];
           setCorrectAnswer({ ...correctAnswer, pairs: newPairs });
         }
 
@@ -1452,7 +1458,7 @@ const MatchingPairsForm: React.FC<{
 
   // Auto-detect pairs based on matching card IDs
   const autoDetectPairs = () => {
-    const newPairs: [number, number][][] = [];
+    const newPairs: { id: number; positions: [number, number][] }[] = [];
     const cardPositions: Map<number, [number, number][]> = new Map();
 
     // Collect all positions for each card
@@ -1466,10 +1472,10 @@ const MatchingPairsForm: React.FC<{
       });
     });
 
-    // Create pairs from positions
-    cardPositions.forEach((positions) => {
+    // Create pairs from positions with card ID
+    cardPositions.forEach((positions, cardId) => {
       if (positions.length === 2) {
-        newPairs.push([positions[0], positions[1]]);
+        newPairs.push({ id: cardId, positions: [positions[0], positions[1]] });
       }
     });
 
@@ -1522,9 +1528,10 @@ const MatchingPairsForm: React.FC<{
     }
 
     // Remove any pairs involving this cell
-    const newPairs = pairs.filter(pair =>
-      !pair.some(pos => pos[0] === row && pos[1] === col)
-    );
+    const newPairs = pairs.filter(pair => {
+      const positions = 'positions' in pair ? pair.positions : pair; // Support both formats
+      return !positions.some((pos) => pos[0] === row && pos[1] === col);
+    });
 
     setContent({ ...content, grid: newGrid, cards: newCards });
     setCorrectAnswer({ ...correctAnswer, pairs: newPairs });

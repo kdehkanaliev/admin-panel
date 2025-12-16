@@ -250,6 +250,7 @@ export const api = {
     },
 
     create: async (gameData: Omit<Game, '_id'>): Promise<Game> => {
+      console.log("gameData: ", JSON.stringify(gameData))
       const response = await fetch(`${API_BASE_URL}/games`, {
         method: 'POST',
         headers: {
