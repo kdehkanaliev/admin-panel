@@ -18,6 +18,7 @@ const GAME_TYPES = [
   { value: 'color_match', label: 'Color Match' },
   { value: 'sort_it', label: 'Sort It' },
   { value: 'group_match', label: 'Group & Match' },
+  { value: 'matching_pairs', label: 'Matching Pairs' },
 ];
 
 const DIFFICULTIES = [
@@ -203,6 +204,13 @@ function getInitialContent(type: Game['type']): any {
       return { categories: [], items: [] };
     case 'group_match':
       return { categories: [], options: [], instruction: '' };
+    case 'matching_pairs':
+      return {
+        grid: Array(4).fill(null).map(() => Array(4).fill(null)),
+        cards: [],
+        cardBackImage: '',
+        flipDuration: 2000,
+      };
     default:
       return {};
   }
@@ -224,6 +232,8 @@ function getInitialCorrectAnswer(type: Game['type']): any {
       return {};
     case 'group_match':
       return { answers: [] };
+    case 'matching_pairs':
+      return { pairs: [] };
     default:
       return {};
   }
@@ -255,6 +265,8 @@ function renderTypeSpecificForm(
       return <SortItForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     case 'group_match':
       return <GroupMatchForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} feedback={feedback} setFeedback={setFeedback} />;
+    case 'matching_pairs':
+      return <MatchingPairsForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     default:
       return <div>Unknown game type</div>;
   }
@@ -1279,6 +1291,401 @@ const GroupMatchForm: React.FC<{
               id="feedback-incorrect"
             />
           </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+// Matching Pairs Form Component
+const PAIR_COLORS = [
+  '#ef4444', // red
+  '#f97316', // orange
+  '#eab308', // yellow
+  '#22c55e', // green
+  '#06b6d4', // cyan
+  '#3b82f6', // blue
+  '#8b5cf6', // violet
+  '#ec4899', // pink
+];
+
+const MatchingPairsForm: React.FC<{
+  content: any;
+  setContent: (c: any) => void;
+  correctAnswer: any;
+  setCorrectAnswer: (a: any) => void;
+}> = ({ content, setContent, correctAnswer, setCorrectAnswer }) => {
+  const [selectedCell, setSelectedCell] = React.useState<[number, number] | null>(null);
+  const [isSelectionMode, setIsSelectionMode] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [uploadingCell, setUploadingCell] = React.useState<[number, number] | null>(null);
+
+  const grid: (number | null)[][] = content.grid || Array(4).fill(null).map(() => Array(4).fill(null));
+  const cards: { id: number; image: string; name?: string }[] = content.cards || [];
+  const pairs: [number, number][][] = correctAnswer.pairs || [];
+
+  // Count how many times each card appears in the grid
+  const getCardCount = (cardId: number): number => {
+    let count = 0;
+    grid.forEach(row => {
+      row.forEach(cell => {
+        if (cell === cardId) count++;
+      });
+    });
+    return count;
+  };
+
+  // Check if grid is fully filled (16 cells, 8 unique images each appearing twice)
+  const isGridComplete = (): boolean => {
+    let filledCount = 0;
+    grid.forEach(row => {
+      row.forEach(cell => {
+        if (cell !== null) filledCount++;
+      });
+    });
+    return filledCount === 16;
+  };
+
+  // Get card by ID
+  const getCard = (cardId: number | null) => {
+    if (cardId === null) return null;
+    return cards.find(c => c.id === cardId);
+  };
+
+  // Find which pair a cell belongs to
+  const getPairIndex = (row: number, col: number): number => {
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      if (pair.some(pos => pos[0] === row && pos[1] === col)) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  // Handle cell click
+  const handleCellClick = (row: number, col: number) => {
+    if (isSelectionMode) {
+      // In selection mode, handle pair selection
+      const cellCardId = grid[row][col];
+      if (cellCardId === null) return;
+
+      // Check if this cell is already in a pair
+      const existingPairIndex = getPairIndex(row, col);
+      if (existingPairIndex !== -1) return; // Already paired, locked
+
+      if (selectedCell === null) {
+        // First selection
+        setSelectedCell([row, col]);
+      } else {
+        // Second selection - create pair
+        const [prevRow, prevCol] = selectedCell;
+
+        // Can't pair with itself
+        if (prevRow === row && prevCol === col) {
+          setSelectedCell(null);
+          return;
+        }
+
+        // Check if same card (matching pair)
+        const prevCardId = grid[prevRow][prevCol];
+        if (prevCardId === cellCardId) {
+          // Valid pair - add to pairs
+          const newPairs = [...pairs, [[prevRow, prevCol], [row, col]]];
+          setCorrectAnswer({ ...correctAnswer, pairs: newPairs });
+        }
+
+        setSelectedCell(null);
+      }
+    } else {
+      // Normal mode - open file upload for this cell
+      setUploadingCell([row, col]);
+      fileInputRef.current?.click();
+    }
+  };
+
+  // Handle file upload
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !uploadingCell) return;
+
+    const [row, col] = uploadingCell;
+
+    // Convert to base64
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      const fileName = file.name;
+
+      // Check if this image already exists (by name or content)
+      let existingCard = cards.find(c => c.name === fileName || c.image === base64);
+
+      if (existingCard) {
+        // Check if this card is already used twice
+        const count = getCardCount(existingCard.id);
+        if (count >= 2) {
+          alert('This image is already used twice. Each image can only appear twice in the grid.');
+          setUploadingCell(null);
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          return;
+        }
+
+        // Use existing card
+        const newGrid = grid.map(r => [...r]);
+        newGrid[row][col] = existingCard.id;
+        setContent({ ...content, grid: newGrid });
+      } else {
+        // Create new card
+        const newId = Date.now();
+        const newCard = { id: newId, image: base64, name: fileName };
+        const newCards = [...cards, newCard];
+        const newGrid = grid.map(r => [...r]);
+        newGrid[row][col] = newId;
+        setContent({ ...content, grid: newGrid, cards: newCards });
+      }
+
+      setUploadingCell(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Auto-detect pairs based on matching card IDs
+  const autoDetectPairs = () => {
+    const newPairs: [number, number][][] = [];
+    const cardPositions: Map<number, [number, number][]> = new Map();
+
+    // Collect all positions for each card
+    grid.forEach((row, rowIdx) => {
+      row.forEach((cardId, colIdx) => {
+        if (cardId !== null) {
+          const positions = cardPositions.get(cardId) || [];
+          positions.push([rowIdx, colIdx]);
+          cardPositions.set(cardId, positions);
+        }
+      });
+    });
+
+    // Create pairs from positions
+    cardPositions.forEach((positions) => {
+      if (positions.length === 2) {
+        newPairs.push([positions[0], positions[1]]);
+      }
+    });
+
+    setCorrectAnswer({ ...correctAnswer, pairs: newPairs });
+    setIsSelectionMode(true);
+  };
+
+  // Clear all pairs
+  const clearPairs = () => {
+    setCorrectAnswer({ ...correctAnswer, pairs: [] });
+    setSelectedCell(null);
+    setIsSelectionMode(false);
+  };
+
+  // Clear entire grid
+  const clearGrid = () => {
+    setContent({
+      ...content,
+      grid: Array(4).fill(null).map(() => Array(4).fill(null)),
+      cards: [],
+    });
+    setCorrectAnswer({ ...correctAnswer, pairs: [] });
+    setSelectedCell(null);
+    setIsSelectionMode(false);
+  };
+
+  // Remove image from a cell
+  const removeFromCell = (row: number, col: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isSelectionMode) return;
+
+    const cardId = grid[row][col];
+    if (cardId === null) return;
+
+    const newGrid = grid.map(r => [...r]);
+    newGrid[row][col] = null;
+
+    // Check if this card is still used elsewhere
+    let cardStillUsed = false;
+    newGrid.forEach(r => {
+      r.forEach(cell => {
+        if (cell === cardId) cardStillUsed = true;
+      });
+    });
+
+    // If card no longer used, remove it
+    let newCards = cards;
+    if (!cardStillUsed) {
+      newCards = cards.filter(c => c.id !== cardId);
+    }
+
+    // Remove any pairs involving this cell
+    const newPairs = pairs.filter(pair =>
+      !pair.some(pos => pos[0] === row && pos[1] === col)
+    );
+
+    setContent({ ...content, grid: newGrid, cards: newCards });
+    setCorrectAnswer({ ...correctAnswer, pairs: newPairs });
+  };
+
+  const filledCells = grid.flat().filter(c => c !== null).length;
+  const uniqueCards = new Set(grid.flat().filter(c => c !== null)).size;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Matching Pairs Grid</CardTitle>
+            <CardDescription>
+              Create a 4x4 grid with 8 unique images (each appearing twice)
+            </CardDescription>
+          </div>
+          <div className="flex gap-2">
+            {isGridComplete() && !isSelectionMode && (
+              <Button type="button" onClick={autoDetectPairs} size="sm" variant="default">
+                Auto-Detect Pairs
+              </Button>
+            )}
+            {pairs.length > 0 && (
+              <Button type="button" onClick={clearPairs} size="sm" variant="outline">
+                Clear Pairs
+              </Button>
+            )}
+            <Button type="button" onClick={clearGrid} size="sm" variant="destructive">
+              Clear Grid
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Status */}
+        <div className="flex items-center gap-4 text-sm">
+          <span className={filledCells === 16 ? 'text-green-600' : 'text-muted-foreground'}>
+            Cells filled: {filledCells}/16
+          </span>
+          <span className={uniqueCards === 8 ? 'text-green-600' : 'text-muted-foreground'}>
+            Unique images: {uniqueCards}/8
+          </span>
+          <span className={pairs.length === 8 ? 'text-green-600' : 'text-muted-foreground'}>
+            Pairs matched: {pairs.length}/8
+          </span>
+          {isSelectionMode && (
+            <span className="text-blue-600 font-medium">Selection Mode Active</span>
+          )}
+        </div>
+
+        {/* Hidden file input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+
+        {/* 4x4 Grid */}
+        <div className="grid grid-cols-4 gap-2 max-w-md mx-auto">
+          {grid.map((row, rowIdx) =>
+            row.map((cardId, colIdx) => {
+              const card = getCard(cardId);
+              const pairIndex = getPairIndex(rowIdx, colIdx);
+              const isSelected = selectedCell && selectedCell[0] === rowIdx && selectedCell[1] === colIdx;
+              const borderColor = pairIndex !== -1 ? PAIR_COLORS[pairIndex % PAIR_COLORS.length] : undefined;
+
+              return (
+                <div
+                  key={`${rowIdx}-${colIdx}`}
+                  onClick={() => handleCellClick(rowIdx, colIdx)}
+                  className={`
+                    relative aspect-square border-2 rounded-lg cursor-pointer
+                    flex items-center justify-center overflow-hidden
+                    transition-all duration-200
+                    ${card ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100'}
+                    ${isSelected ? 'ring-4 ring-blue-500' : ''}
+                    ${pairIndex !== -1 ? 'border-4' : 'border-dashed border-gray-300'}
+                  `}
+                  style={borderColor ? { borderColor } : undefined}
+                >
+                  {card ? (
+                    <>
+                      <img
+                        src={card.image}
+                        alt={card.name || 'Card'}
+                        className="w-full h-full object-cover"
+                      />
+                      {!isSelectionMode && (
+                        <button
+                          type="button"
+                          onClick={(e) => removeFromCell(rowIdx, colIdx, e)}
+                          className="absolute top-1 right-1 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600"
+                        >
+                          ×
+                        </button>
+                      )}
+                      {pairIndex !== -1 && (
+                        <div
+                          className="absolute bottom-1 left-1 w-4 h-4 rounded-full text-white text-xs flex items-center justify-center font-bold"
+                          style={{ backgroundColor: borderColor }}
+                        >
+                          {pairIndex + 1}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <Plus className="h-8 w-8 text-gray-400" />
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Instructions */}
+        <div className="text-sm text-muted-foreground space-y-1">
+          {!isSelectionMode ? (
+            <>
+              <p>• Click on empty cells to add images</p>
+              <p>• Each image can appear exactly twice (for matching)</p>
+              <p>• Click "Auto-Detect Pairs" when grid is complete to automatically match pairs</p>
+            </>
+          ) : (
+            <>
+              <p>• Pairs are auto-detected based on matching images</p>
+              <p>• Each pair is shown with a unique colored border</p>
+              <p>• Click "Clear Pairs" to reset pair detection</p>
+            </>
+          )}
+        </div>
+
+        {/* Card Back Image */}
+        <div className="pt-4 border-t">
+          <FileUpload
+            label="Card Back Image *"
+            value={content.cardBackImage || ''}
+            onChange={(val) => setContent({ ...content, cardBackImage: val })}
+            accept="image/*"
+            id="card-back-image"
+          />
+        </div>
+
+        {/* Flip Duration */}
+        <div className="space-y-2">
+          <Label htmlFor="flipDuration">Flip Duration (milliseconds)</Label>
+          <Input
+            id="flipDuration"
+            type="number"
+            min="500"
+            max="5000"
+            step="100"
+            value={content.flipDuration || 2000}
+            onChange={(e) => setContent({ ...content, flipDuration: parseInt(e.target.value) })}
+          />
+          <p className="text-xs text-muted-foreground">
+            How long cards stay visible before flipping back (500-5000ms)
+          </p>
         </div>
       </CardContent>
     </Card>
