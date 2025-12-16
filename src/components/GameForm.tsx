@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FileUpload } from '@/components/FileUpload';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Play, Pause, Volume2 } from 'lucide-react';
 import type { Game } from '@/lib/api';
 
 const GAME_TYPES = [
@@ -1321,7 +1321,9 @@ const MatchingPairsForm: React.FC<{
   const [uploadingCell, setUploadingCell] = React.useState<[number, number] | null>(null);
 
   const grid: (number | null)[][] = content.grid || Array(4).fill(null).map(() => Array(4).fill(null));
-  const cards: { id: number; image: string; name?: string }[] = content.cards || [];
+  const cards: { id: number; image: string; name?: string; audio?: string }[] = content.cards || [];
+  const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   // Pairs can be either old format [[pos1], [pos2]] or new format { id, positions: [[pos1], [pos2]] }
   type PairWithId = { id: number; positions: [number, number][] };
@@ -1537,6 +1539,74 @@ const MatchingPairsForm: React.FC<{
     setCorrectAnswer({ ...correctAnswer, pairs: newPairs });
   };
 
+  // Get unique cards that are actually used in the grid
+  const getUniqueCardsInGrid = (): { id: number; image: string; name?: string; audio?: string }[] => {
+    const usedCardIds = new Set<number>();
+    grid.forEach(row => {
+      row.forEach(cell => {
+        if (cell !== null) usedCardIds.add(cell);
+      });
+    });
+    return cards.filter(card => usedCardIds.has(card.id));
+  };
+
+  // Update audio for a card
+  const updateCardAudio = (cardId: number, audio: string) => {
+    const newCards = cards.map(card =>
+      card.id === cardId ? { ...card, audio } : card
+    );
+    setContent({ ...content, cards: newCards });
+  };
+
+  // Handle audio file upload
+  const handleAudioUpload = (cardId: number, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      updateCardAudio(cardId, base64);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Play/pause audio preview
+  const toggleAudioPreview = (cardId: number, audioSrc: string) => {
+    if (playingAudioId === cardId) {
+      // Stop playing
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingAudioId(null);
+    } else {
+      // Stop any existing audio
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      // Play new audio
+      const audio = new Audio(audioSrc);
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+      audio.play();
+      audioRef.current = audio;
+      setPlayingAudioId(cardId);
+    }
+  };
+
+  // Remove audio from a card
+  const removeCardAudio = (cardId: number) => {
+    if (playingAudioId === cardId && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setPlayingAudioId(null);
+    }
+    updateCardAudio(cardId, '');
+  };
+
+  const uniqueCardsInGrid = getUniqueCardsInGrid();
+  const cardsWithoutAudio = uniqueCardsInGrid.filter(card => !card.audio);
+
   const filledCells = grid.flat().filter(c => c !== null).length;
   const uniqueCards = new Set(grid.flat().filter(c => c !== null)).size;
 
@@ -1569,7 +1639,7 @@ const MatchingPairsForm: React.FC<{
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Status */}
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-4 text-sm">
           <span className={filledCells === 16 ? 'text-green-600' : 'text-muted-foreground'}>
             Cells filled: {filledCells}/16
           </span>
@@ -1578,6 +1648,9 @@ const MatchingPairsForm: React.FC<{
           </span>
           <span className={pairs.length === 8 ? 'text-green-600' : 'text-muted-foreground'}>
             Pairs matched: {pairs.length}/8
+          </span>
+          <span className={uniqueCardsInGrid.length > 0 && cardsWithoutAudio.length === 0 ? 'text-green-600' : 'text-muted-foreground'}>
+            Audio: {uniqueCardsInGrid.length - cardsWithoutAudio.length}/{uniqueCardsInGrid.length}
           </span>
           {isSelectionMode && (
             <span className="text-blue-600 font-medium">Selection Mode Active</span>
@@ -1694,6 +1767,111 @@ const MatchingPairsForm: React.FC<{
             How long cards stay visible before flipping back (500-5000ms)
           </p>
         </div>
+
+        {/* Card Audio Section */}
+        {uniqueCardsInGrid.length > 0 && (
+          <div className="pt-4 border-t space-y-4">
+            <div>
+              <h4 className="font-medium flex items-center gap-2">
+                <Volume2 className="h-4 w-4" />
+                Card Audio
+              </h4>
+              <p className="text-sm text-muted-foreground mt-1">
+                Upload audio for each unique card. Audio will play when users click the card.
+              </p>
+              {cardsWithoutAudio.length > 0 && (
+                <p className="text-sm text-amber-600 mt-1">
+                  {cardsWithoutAudio.length} of {uniqueCardsInGrid.length} cards missing audio
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {uniqueCardsInGrid.map((card, index) => (
+                <div
+                  key={card.id}
+                  className={`p-3 border rounded-lg space-y-3 ${
+                    card.audio ? 'border-green-300 bg-green-50' : 'border-amber-300 bg-amber-50'
+                  }`}
+                >
+                  {/* Card Preview */}
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded overflow-hidden flex-shrink-0 border">
+                      <img
+                        src={card.image}
+                        alt={card.name || `Card ${index + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {card.name || `Card ${index + 1}`}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {card.audio ? 'Audio uploaded' : 'No audio'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Audio Upload / Preview */}
+                  {card.audio ? (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={playingAudioId === card.id ? 'default' : 'outline'}
+                        onClick={() => toggleAudioPreview(card.id, card.audio!)}
+                        className="flex-1"
+                      >
+                        {playingAudioId === card.id ? (
+                          <>
+                            <Pause className="h-3 w-3 mr-1" />
+                            Stop
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-3 w-3 mr-1" />
+                            Play
+                          </>
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => removeCardAudio(card.id)}
+                        className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div>
+                      <input
+                        type="file"
+                        accept="audio/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleAudioUpload(card.id, file);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                        id={`audio-upload-${card.id}`}
+                      />
+                      <label
+                        htmlFor={`audio-upload-${card.id}`}
+                        className="flex items-center justify-center gap-2 w-full px-3 py-2 text-sm border-2 border-dashed border-gray-300 rounded-md cursor-pointer hover:border-gray-400 hover:bg-gray-50 transition-colors"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Upload Audio
+                      </label>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
