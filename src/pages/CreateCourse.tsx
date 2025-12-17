@@ -322,7 +322,14 @@ export const CreateCourse: React.FC = () => {
                 onChange={handleIntroVideoUpload}
               />
               {introVideoFile && (
-                <p className="text-sm text-muted-foreground">Selected: {introVideoFile.name}</p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">Selected: {introVideoFile.name}</p>
+                  <video
+                    src={URL.createObjectURL(introVideoFile)}
+                    controls
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
               )}
             </div>
           </CardContent>
@@ -367,7 +374,14 @@ export const CreateCourse: React.FC = () => {
                   onChange={handleCourseVideoUpload}
                 />
                 {currentVideo.videoFile && (
-                  <p className="text-sm text-muted-foreground">Selected: {currentVideo.videoFile.name}</p>
+                  <div className="mt-2 space-y-2">
+                    <p className="text-sm text-muted-foreground">Selected: {currentVideo.videoFile.name}</p>
+                    <video
+                      src={URL.createObjectURL(currentVideo.videoFile)}
+                      controls
+                      className="w-full max-w-md rounded-lg border"
+                    />
+                  </div>
                 )}
               </div>
 

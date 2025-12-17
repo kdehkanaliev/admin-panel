@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Upload, X, Image as ImageIcon, Music } from 'lucide-react';
-import { convertFileToBase64 } from '@/utils/fileUpload';
+import { convertFileToBase64, normalizeBase64DataUrl } from '@/utils/fileUpload';
 
 interface FileUploadProps {
   label: string;
@@ -37,7 +37,10 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     const result = await convertFileToBase64(file);
 
     if (result.success && result.data) {
-      onChange(result.data);
+      // Determine expected type based on file MIME type
+      const expectedType: 'image' | 'audio' = file.type.startsWith('audio/') ? 'audio' : 'image';
+      const normalizedData = normalizeBase64DataUrl(result.data, expectedType);
+      onChange(normalizedData);
       setFileName(file.name);
     } else {
       setError(result.error || 'Failed to upload file');

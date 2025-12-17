@@ -6,8 +6,9 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FileUpload } from '@/components/FileUpload';
-import { Plus, Trash2, Play, Pause, Volume2 } from 'lucide-react';
+import { Plus, Trash2, Play, Pause, Volume2, GripVertical } from 'lucide-react';
 import type { Game } from '@/lib/api';
+import { normalizeBase64DataUrl } from '@/utils/fileUpload';
 
 const GAME_TYPES = [
   { value: 'match_card', label: 'Match Card' },
@@ -821,6 +822,18 @@ const ColorMatchForm: React.FC<{
   );
 };
 
+// Category colors for Sort It and Group Match
+const CATEGORY_COLORS = [
+  '#ef4444', // red
+  '#f97316', // orange
+  '#eab308', // yellow
+  '#22c55e', // green
+  '#06b6d4', // cyan
+  '#3b82f6', // blue
+  '#8b5cf6', // violet
+  '#ec4899', // pink
+];
+
 // Sort It Form Component
 const SortItForm: React.FC<{
   content: any;
@@ -828,11 +841,57 @@ const SortItForm: React.FC<{
   correctAnswer: any;
   setCorrectAnswer: (a: any) => void;
 }> = ({ content, setContent, correctAnswer, setCorrectAnswer }) => {
+  const [draggedItemId, setDraggedItemId] = React.useState<number | null>(null);
+  const [dragOverCategoryId, setDragOverCategoryId] = React.useState<string | null>(null);
+  const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const categoryFileInputRefs = React.useRef<{ [key: string]: HTMLInputElement | null }>({});
+  const itemFileInputRefs = React.useRef<{ [key: number]: HTMLInputElement | null }>({});
+  const itemAudioInputRefs = React.useRef<{ [key: number]: HTMLInputElement | null }>({});
+
+  const categories = content.categories || [];
+  const items = content.items || [];
+
+  // Get category color by index
+  const getCategoryColor = (categoryId: string): string => {
+    const index = categories.findIndex((c: any) => c.id === categoryId);
+    return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+  };
+
+  // Get which category an item belongs to
+  const getItemCategory = (itemId: number): string | null => {
+    for (const catId of Object.keys(correctAnswer)) {
+      if ((correctAnswer[catId] || []).includes(itemId)) {
+        return catId;
+      }
+    }
+    return null;
+  };
+
+  // Count items in a category
+  const getItemCountInCategory = (categoryId: string): number => {
+    return (correctAnswer[categoryId] || []).length;
+  };
+
+  // Count total assigned items
+  const getTotalAssignedItems = (): number => {
+    let count = 0;
+    Object.keys(correctAnswer).forEach(catId => {
+      count += (correctAnswer[catId] || []).length;
+    });
+    return count;
+  };
+
+  // Add category
   const addCategory = () => {
+    if (categories.length >= 8) {
+      alert('Maximum 8 categories allowed');
+      return;
+    }
     const id = `cat${Date.now()}`;
     setContent({
       ...content,
-      categories: [...(content.categories || []), { id, name: '' }],
+      categories: [...categories, { id, name: '', image: '' }],
     });
     setCorrectAnswer({
       ...correctAnswer,
@@ -840,169 +899,467 @@ const SortItForm: React.FC<{
     });
   };
 
-  const removeCategory = (index: number) => {
-    const newCategories = [...content.categories];
-    const catId = newCategories[index].id;
-    newCategories.splice(index, 1);
+  // Remove category
+  const removeCategory = (categoryId: string) => {
+    const newCategories = categories.filter((c: any) => c.id !== categoryId);
     setContent({ ...content, categories: newCategories });
 
     const newAnswer = { ...correctAnswer };
-    delete newAnswer[catId];
+    delete newAnswer[categoryId];
     setCorrectAnswer(newAnswer);
   };
 
-  const updateCategory = (index: number, name: string) => {
-    const newCategories = [...content.categories];
-    newCategories[index] = { ...newCategories[index], name };
+  // Update category
+  const updateCategory = (categoryId: string, field: 'name' | 'image', value: string) => {
+    const newCategories = categories.map((c: any) =>
+      c.id === categoryId ? { ...c, [field]: value } : c
+    );
     setContent({ ...content, categories: newCategories });
   };
 
+  // Handle category image upload
+  const handleCategoryImageUpload = (categoryId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const normalized = normalizeBase64DataUrl(reader.result as string, 'image');
+      updateCategory(categoryId, 'image', normalized);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Add item
   const addItem = () => {
     const id = Date.now();
     setContent({
       ...content,
-      items: [...(content.items || []), { id, value: '', image: '' }],
+      items: [...items, { id, value: '', image: '', audio: '' }],
     });
   };
 
-  const removeItem = (index: number) => {
-    const newItems = [...content.items];
-    const itemId = newItems[index].id;
-    newItems.splice(index, 1);
+  // Remove item
+  const removeItem = (itemId: number) => {
+    const newItems = items.filter((i: any) => i.id !== itemId);
     setContent({ ...content, items: newItems });
 
     // Remove from correct answers
     const newAnswer = { ...correctAnswer };
     Object.keys(newAnswer).forEach(catId => {
-      newAnswer[catId] = newAnswer[catId].filter((id: number) => id !== itemId);
+      newAnswer[catId] = (newAnswer[catId] || []).filter((id: number) => id !== itemId);
+    });
+    setCorrectAnswer(newAnswer);
+
+    // Stop audio if playing
+    if (playingAudioId === itemId && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setPlayingAudioId(null);
+    }
+  };
+
+  // Update item
+  const updateItem = (itemId: number, field: 'value' | 'image' | 'audio', value: string) => {
+    const newItems = items.map((i: any) =>
+      i.id === itemId ? { ...i, [field]: value } : i
+    );
+    setContent({ ...content, items: newItems });
+  };
+
+  // Handle item image upload
+  const handleItemImageUpload = (itemId: number, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const normalized = normalizeBase64DataUrl(reader.result as string, 'image');
+      updateItem(itemId, 'image', normalized);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Handle item audio upload
+  const handleItemAudioUpload = (itemId: number, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const normalized = normalizeBase64DataUrl(reader.result as string, 'audio');
+      updateItem(itemId, 'audio', normalized);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Toggle audio preview
+  const toggleAudioPreview = (itemId: number, audioSrc: string) => {
+    if (playingAudioId === itemId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingAudioId(null);
+    } else {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      const audio = new Audio(audioSrc);
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+      audio.play();
+      audioRef.current = audio;
+      setPlayingAudioId(itemId);
+    }
+  };
+
+  // Assign item to category
+  const assignItemToCategory = (itemId: number, categoryId: string) => {
+    const newAnswer = { ...correctAnswer };
+
+    // Remove from all categories first
+    Object.keys(newAnswer).forEach(catId => {
+      newAnswer[catId] = (newAnswer[catId] || []).filter((id: number) => id !== itemId);
+    });
+
+    // Add to new category
+    if (!newAnswer[categoryId]) {
+      newAnswer[categoryId] = [];
+    }
+    newAnswer[categoryId] = [...newAnswer[categoryId], itemId];
+
+    setCorrectAnswer(newAnswer);
+  };
+
+  // Unassign item from category
+  const unassignItem = (itemId: number) => {
+    const newAnswer = { ...correctAnswer };
+    Object.keys(newAnswer).forEach(catId => {
+      newAnswer[catId] = (newAnswer[catId] || []).filter((id: number) => id !== itemId);
     });
     setCorrectAnswer(newAnswer);
   };
 
-  const updateItem = (index: number, field: 'value' | 'image', val: string) => {
-    const newItems = [...content.items];
-    newItems[index] = { ...newItems[index], [field]: val };
-    setContent({ ...content, items: newItems });
+  // Drag handlers
+  const handleDragStart = (e: React.DragEvent, itemId: number) => {
+    setDraggedItemId(itemId);
+    e.dataTransfer.effectAllowed = 'move';
   };
 
-  const toggleItemCategory = (itemId: number, catId: string) => {
-    const newAnswer = { ...correctAnswer };
-    const currentItems = newAnswer[catId] || [];
+  const handleDragEnd = () => {
+    setDraggedItemId(null);
+    setDragOverCategoryId(null);
+  };
 
-    if (currentItems.includes(itemId)) {
-      newAnswer[catId] = currentItems.filter((id: number) => id !== itemId);
-    } else {
-      // Remove from other categories
-      Object.keys(newAnswer).forEach(key => {
-        newAnswer[key] = newAnswer[key].filter((id: number) => id !== itemId);
-      });
-      newAnswer[catId] = [...currentItems, itemId];
+  const handleDragOver = (e: React.DragEvent, categoryId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverCategoryId(categoryId);
+  };
+
+  const handleDragLeave = () => {
+    setDragOverCategoryId(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, categoryId: string) => {
+    e.preventDefault();
+    if (draggedItemId !== null) {
+      assignItemToCategory(draggedItemId, categoryId);
     }
-
-    setCorrectAnswer(newAnswer);
+    setDraggedItemId(null);
+    setDragOverCategoryId(null);
   };
 
-  const categories = content.categories || [];
-  const items = content.items || [];
+  const totalAssigned = getTotalAssignedItems();
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sort It Configuration</CardTitle>
-        <CardDescription>Create categories and items to sort</CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Sort It Configuration</CardTitle>
+            <CardDescription>Create categories and drag items to sort them</CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* Status Bar */}
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <span className={categories.length >= 2 ? 'text-green-600' : 'text-muted-foreground'}>
+            Categories: {categories.length}
+          </span>
+          <span className={items.length > 0 ? 'text-green-600' : 'text-muted-foreground'}>
+            Items: {items.length}
+          </span>
+          <span className={totalAssigned === items.length && items.length > 0 ? 'text-green-600' : 'text-amber-600'}>
+            Assigned: {totalAssigned}/{items.length}
+          </span>
+        </div>
+
+        {/* Categories Section */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h4 className="font-medium">Categories</h4>
-            <Button type="button" onClick={addCategory} size="sm">
+            <h4 className="font-medium">Categories (Drop Zones)</h4>
+            <Button type="button" onClick={addCategory} size="sm" disabled={categories.length >= 8}>
               <Plus className="mr-2 h-4 w-4" />
               Add Category
             </Button>
           </div>
 
-          <div className="space-y-3">
-            {categories.map((cat: any, index: number) => (
-              <div key={cat.id} className="flex items-center gap-2">
-                <Input
-                  value={cat.name}
-                  onChange={(e) => updateCategory(index, e.target.value)}
-                  placeholder={`Category ${index + 1} name`}
-                  required
-                />
-                <Button type="button" variant="ghost" size="icon" onClick={() => removeCategory(index)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {categories.map((cat: any, index: number) => {
+              const color = CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+              const itemCount = getItemCountInCategory(cat.id);
+              const isDragOver = dragOverCategoryId === cat.id;
+
+              return (
+                <div
+                  key={cat.id}
+                  onDragOver={(e) => handleDragOver(e, cat.id)}
+                  onDragLeave={handleDragLeave}
+                  onDrop={(e) => handleDrop(e, cat.id)}
+                  className={`
+                    relative p-3 border-2 rounded-lg transition-all duration-200
+                    ${isDragOver ? 'border-solid scale-105 shadow-lg' : 'border-dashed'}
+                    ${cat.image ? 'bg-gray-50' : 'bg-gray-100'}
+                  `}
+                  style={{ borderColor: color }}
+                >
+                  {/* Delete button */}
+                  <button
+                    type="button"
+                    onClick={() => removeCategory(cat.id)}
+                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600 z-10"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+
+                  {/* Category Image */}
+                  <div
+                    onClick={() => categoryFileInputRefs.current[cat.id]?.click()}
+                    className="aspect-square mb-2 rounded-lg overflow-hidden cursor-pointer border-2 border-dashed border-gray-300 hover:border-gray-400 flex items-center justify-center bg-white"
+                  >
+                    {cat.image ? (
+                      <img src={cat.image} alt={cat.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Plus className="h-8 w-8 text-gray-400" />
+                    )}
+                  </div>
+                  <input
+                    ref={(el) => { categoryFileInputRefs.current[cat.id] = el; }}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleCategoryImageUpload(cat.id, file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+
+                  {/* Category Name */}
+                  <Input
+                    value={cat.name}
+                    onChange={(e) => updateCategory(cat.id, 'name', e.target.value)}
+                    placeholder="Category name"
+                    className="text-center text-sm mb-2"
+                  />
+
+                  {/* Item count & color indicator */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">{itemCount} items</span>
+                    <div
+                      className="w-4 h-4 rounded-full"
+                      style={{ backgroundColor: color }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
             {categories.length === 0 && (
-              <p className="text-sm text-muted-foreground">No categories added yet.</p>
+              <div className="col-span-full text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+                No categories added yet. Click "Add Category" to start.
+              </div>
             )}
           </div>
         </div>
 
+        {/* Items Section */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h4 className="font-medium">Items</h4>
+            <h4 className="font-medium">Items (Drag to Categories)</h4>
             <Button type="button" onClick={addItem} size="sm">
               <Plus className="mr-2 h-4 w-4" />
               Add Item
             </Button>
           </div>
 
-          <div className="space-y-4">
-            {items.map((item: any, index: number) => (
-              <div key={item.id} className="p-4 border rounded-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <h5 className="font-medium text-sm">Item {index + 1}</h5>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
+          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            {items.map((item: any) => {
+              const categoryId = getItemCategory(item.id);
+              const categoryColor = categoryId ? getCategoryColor(categoryId) : null;
+              const isDragging = draggedItemId === item.id;
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Name *</Label>
-                    <Input
-                      value={item.value}
-                      onChange={(e) => updateItem(index, 'value', e.target.value)}
-                      placeholder="e.g., apple"
-                      required
+              return (
+                <div
+                  key={item.id}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, item.id)}
+                  onDragEnd={handleDragEnd}
+                  className={`
+                    relative p-2 border-2 rounded-lg cursor-grab active:cursor-grabbing
+                    transition-all duration-200 bg-white
+                    ${isDragging ? 'opacity-50 scale-95' : 'hover:shadow-md'}
+                    ${categoryColor ? 'border-solid' : 'border-dashed border-gray-300'}
+                  `}
+                  style={categoryColor ? { borderColor: categoryColor } : undefined}
+                >
+                  {/* Category color badge */}
+                  {categoryColor && (
+                    <div
+                      className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full border-2 border-white shadow-sm"
+                      style={{ backgroundColor: categoryColor }}
                     />
+                  )}
+
+                  {/* Drag handle */}
+                  <div className="absolute top-1 right-1 text-gray-400">
+                    <GripVertical className="h-3 w-3" />
                   </div>
 
-                  <FileUpload
-                    label="Image *"
-                    value={item.image}
-                    onChange={(val) => updateItem(index, 'image', val)}
+                  {/* Delete button */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeItem(item.id);
+                    }}
+                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600 z-10"
+                  >
+                    ×
+                  </button>
+
+                  {/* Item Image */}
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      itemFileInputRefs.current[item.id]?.click();
+                    }}
+                    className="aspect-square mb-2 rounded overflow-hidden cursor-pointer border border-dashed border-gray-200 hover:border-gray-300 flex items-center justify-center bg-gray-50"
+                  >
+                    {item.image ? (
+                      <img src={item.image} alt={item.value} className="w-full h-full object-cover" />
+                    ) : (
+                      <Plus className="h-6 w-6 text-gray-400" />
+                    )}
+                  </div>
+                  <input
+                    ref={(el) => { itemFileInputRefs.current[item.id] = el; }}
+                    type="file"
                     accept="image/*"
-                    id={`item-${index}-image`}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleItemImageUpload(item.id, file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
                   />
-                </div>
 
-                <div className="space-y-2">
-                  <Label>Belongs to category:</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {categories.map((cat: any) => (
-                      <label key={cat.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name={`item-${item.id}-category`}
-                          checked={(correctAnswer[cat.id] || []).includes(item.id)}
-                          onChange={() => toggleItemCategory(item.id, cat.id)}
-                          className="w-4 h-4"
-                        />
-                        <span className="text-sm">{cat.name || 'Unnamed'}</span>
-                      </label>
-                    ))}
+                  {/* Item Name */}
+                  <Input
+                    value={item.value}
+                    onChange={(e) => updateItem(item.id, 'value', e.target.value)}
+                    placeholder="Name"
+                    className="text-xs text-center mb-1 h-7"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+
+                  {/* Audio controls */}
+                  <div className="flex items-center justify-center gap-1">
+                    {item.audio ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleAudioPreview(item.id, item.audio);
+                          }}
+                          className={`p-1 rounded ${playingAudioId === item.id ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100'}`}
+                        >
+                          {playingAudioId === item.id ? (
+                            <Pause className="h-3 w-3" />
+                          ) : (
+                            <Play className="h-3 w-3" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (playingAudioId === item.id && audioRef.current) {
+                              audioRef.current.pause();
+                              audioRef.current = null;
+                              setPlayingAudioId(null);
+                            }
+                            updateItem(item.id, 'audio', '');
+                          }}
+                          className="p-1 rounded hover:bg-red-100 text-red-500"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          itemAudioInputRefs.current[item.id]?.click();
+                        }}
+                        className="p-1 rounded hover:bg-gray-100 text-gray-400"
+                        title="Add audio"
+                      >
+                        <Volume2 className="h-3 w-3" />
+                      </button>
+                    )}
                   </div>
+                  <input
+                    ref={(el) => { itemAudioInputRefs.current[item.id] = el; }}
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleItemAudioUpload(item.id, file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+
+                  {/* Unassign button */}
+                  {categoryId && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unassignItem(item.id);
+                      }}
+                      className="w-full mt-1 text-xs text-gray-500 hover:text-red-500"
+                    >
+                      Unassign
+                    </button>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
+
             {items.length === 0 && (
-              <p className="text-sm text-muted-foreground">No items added yet.</p>
+              <div className="col-span-full text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+                No items added yet. Click "Add Item" to start.
+              </div>
             )}
           </div>
+        </div>
+
+        {/* Instructions */}
+        <div className="text-sm text-muted-foreground space-y-1 pt-4 border-t">
+          <p>• Click on category/item images to upload</p>
+          <p>• Drag items to category zones to assign them</p>
+          <p>• Each item can only belong to one category</p>
+          <p>• Click the speaker icon to add optional audio to items</p>
         </div>
       </CardContent>
     </Card>
@@ -1018,129 +1375,264 @@ const GroupMatchForm: React.FC<{
   feedback: any;
   setFeedback: (f: any) => void;
 }> = ({ content, setContent, correctAnswer, setCorrectAnswer, feedback, setFeedback }) => {
+  const [draggedOptionId, setDraggedOptionId] = React.useState<string | null>(null);
+  const [dragOverCategoryId, setDragOverCategoryId] = React.useState<string | null>(null);
+  const [playingAudioId, setPlayingAudioId] = React.useState<string | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const categoryFileInputRefs = React.useRef<{ [key: string]: HTMLInputElement | null }>({});
+  const optionFileInputRefs = React.useRef<{ [key: string]: HTMLInputElement | null }>({});
+  const optionAudioInputRefs = React.useRef<{ [key: string]: HTMLInputElement | null }>({});
+
+  const categories = content.categories || [];
+  const options = content.options || [];
+  const answers = correctAnswer.answers || [];
+
+  // Get category color by index
+  const getCategoryColor = (categoryId: string): string => {
+    const index = categories.findIndex((c: any) => c.id === categoryId);
+    return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+  };
+
+  // Get all categories an option belongs to
+  const getOptionCategories = (optionId: string): string[] => {
+    const categoryIds: string[] = [];
+    answers.forEach((a: any) => {
+      if (a.optionIds?.includes(optionId)) {
+        categoryIds.push(a.categoryId);
+      }
+    });
+    return categoryIds;
+  };
+
+  // Count options in a category
+  const getOptionCountInCategory = (categoryId: string): number => {
+    const categoryAnswer = answers.find((a: any) => a.categoryId === categoryId);
+    return categoryAnswer?.optionIds?.length || 0;
+  };
+
+  // Count total assigned options (unique)
+  const getTotalAssignedOptions = (): number => {
+    const assignedIds = new Set<string>();
+    answers.forEach((a: any) => {
+      (a.optionIds || []).forEach((id: string) => assignedIds.add(id));
+    });
+    return assignedIds.size;
+  };
+
+  // Add category
   const addCategory = () => {
+    if (categories.length >= 8) {
+      alert('Maximum 8 categories allowed');
+      return;
+    }
     const id = `cat${Date.now()}`;
     setContent({
       ...content,
-      categories: [...(content.categories || []), { id, text: '', imageUrl: '' }],
+      categories: [...categories, { id, text: '', imageUrl: '' }],
     });
   };
 
-  const removeCategory = (index: number) => {
-    const newCategories = [...content.categories];
-    const catId = newCategories[index].id;
-    newCategories.splice(index, 1);
+  // Remove category
+  const removeCategory = (categoryId: string) => {
+    const newCategories = categories.filter((c: any) => c.id !== categoryId);
     setContent({ ...content, categories: newCategories });
 
     // Remove from answers
-    const newAnswers = correctAnswer.answers?.filter((a: any) => a.categoryId !== catId) || [];
+    const newAnswers = answers.filter((a: any) => a.categoryId !== categoryId);
     setCorrectAnswer({ answers: newAnswers });
   };
 
-  const updateCategory = (index: number, field: 'text' | 'imageUrl', val: string) => {
-    const newCategories = [...content.categories];
-    newCategories[index] = { ...newCategories[index], [field]: val };
+  // Update category
+  const updateCategory = (categoryId: string, field: 'text' | 'imageUrl', value: string) => {
+    const newCategories = categories.map((c: any) =>
+      c.id === categoryId ? { ...c, [field]: value } : c
+    );
     setContent({ ...content, categories: newCategories });
   };
 
+  // Handle category image upload
+  const handleCategoryImageUpload = (categoryId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const normalized = normalizeBase64DataUrl(reader.result as string, 'image');
+      updateCategory(categoryId, 'imageUrl', normalized);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Add option
   const addOption = () => {
     const id = `opt${Date.now()}`;
     setContent({
       ...content,
-      options: [...(content.options || []), { id, text: '', imageUrl: '', order: null }],
+      options: [...options, { id, text: '', imageUrl: '', order: null, audio: '' }],
     });
   };
 
-  const removeOption = (index: number) => {
-    const newOptions = [...content.options];
-    const optId = newOptions[index].id;
-    newOptions.splice(index, 1);
+  // Remove option
+  const removeOption = (optionId: string) => {
+    const newOptions = options.filter((o: any) => o.id !== optionId);
     setContent({ ...content, options: newOptions });
 
     // Remove from answers
-    const newAnswers = (correctAnswer.answers || []).map((a: any) => ({
+    const newAnswers = answers.map((a: any) => ({
       ...a,
-      optionIds: a.optionIds.filter((id: string) => id !== optId),
-    }));
+      optionIds: (a.optionIds || []).filter((id: string) => id !== optionId),
+    })).filter((a: any) => a.optionIds.length > 0);
     setCorrectAnswer({ answers: newAnswers });
 
     // Remove from feedback
     const newFeedback = { ...feedback };
     if (newFeedback.incorrectOptions) {
-      delete newFeedback.incorrectOptions[optId];
+      delete newFeedback.incorrectOptions[optionId];
     }
     setFeedback(newFeedback);
+
+    // Stop audio if playing
+    if (playingAudioId === optionId && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+      setPlayingAudioId(null);
+    }
   };
 
-  const updateOption = (index: number, field: 'text' | 'imageUrl' | 'order', val: string | number | null) => {
-    const newOptions = [...content.options];
-    newOptions[index] = { ...newOptions[index], [field]: val };
+  // Update option
+  const updateOption = (optionId: string, field: 'text' | 'imageUrl' | 'order' | 'audio', value: string | number | null) => {
+    const newOptions = options.map((o: any) =>
+      o.id === optionId ? { ...o, [field]: value } : o
+    );
     setContent({ ...content, options: newOptions });
   };
 
-  const toggleOptionCategory = (optionId: string, categoryId: string) => {
-    const answers = correctAnswer.answers || [];
-    const categoryAnswer = answers.find((a: any) => a.categoryId === categoryId);
+  // Handle option image upload
+  const handleOptionImageUpload = (optionId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const normalized = normalizeBase64DataUrl(reader.result as string, 'image');
+      updateOption(optionId, 'imageUrl', normalized);
+    };
+    reader.readAsDataURL(file);
+  };
 
-    let newAnswers;
-    if (categoryAnswer) {
-      const optionIds = categoryAnswer.optionIds || [];
-      if (optionIds.includes(optionId)) {
-        // Remove
-        newAnswers = answers.map((a: any) =>
-          a.categoryId === categoryId
-            ? { ...a, optionIds: a.optionIds.filter((id: string) => id !== optionId) }
-            : a
-        ).filter((a: any) => a.optionIds.length > 0);
-      } else {
-        // Remove from other categories first
-        newAnswers = answers.map((a: any) => ({
-          ...a,
-          optionIds: a.optionIds.filter((id: string) => id !== optionId),
-        })).filter((a: any) => a.optionIds.length > 0);
+  // Handle option audio upload
+  const handleOptionAudioUpload = (optionId: string, file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const normalized = normalizeBase64DataUrl(reader.result as string, 'audio');
+      updateOption(optionId, 'audio', normalized);
+    };
+    reader.readAsDataURL(file);
+  };
 
-        // Add to this category
-        const existingCategory = newAnswers.find((a: any) => a.categoryId === categoryId);
-        if (existingCategory) {
-          newAnswers = newAnswers.map((a: any) =>
-            a.categoryId === categoryId
-              ? { ...a, optionIds: [...a.optionIds, optionId] }
-              : a
-          );
-        } else {
-          newAnswers = [...newAnswers, { categoryId, optionIds: [optionId] }];
-        }
+  // Toggle audio preview
+  const toggleAudioPreview = (optionId: string, audioSrc: string) => {
+    if (playingAudioId === optionId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
       }
+      setPlayingAudioId(null);
     } else {
-      // Remove from all categories first
-      newAnswers = answers.map((a: any) => ({
-        ...a,
-        optionIds: a.optionIds.filter((id: string) => id !== optionId),
-      })).filter((a: any) => a.optionIds.length > 0);
-
-      // Add to new category
-      newAnswers = [...newAnswers, { categoryId, optionIds: [optionId] }];
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      const audio = new Audio(audioSrc);
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+      audio.play();
+      audioRef.current = audio;
+      setPlayingAudioId(optionId);
     }
+  };
 
+  // Add option to category (without removing from others - multi-category support)
+  const addOptionToCategory = (optionId: string, categoryId: string) => {
+    const existingAnswer = answers.find((a: any) => a.categoryId === categoryId);
+
+    if (existingAnswer) {
+      // Check if already in this category
+      if (existingAnswer.optionIds?.includes(optionId)) {
+        return; // Already assigned
+      }
+      // Add to existing category answer
+      const newAnswers = answers.map((a: any) =>
+        a.categoryId === categoryId
+          ? { ...a, optionIds: [...(a.optionIds || []), optionId] }
+          : a
+      );
+      setCorrectAnswer({ answers: newAnswers });
+    } else {
+      // Create new category answer
+      const newAnswers = [...answers, { categoryId, optionIds: [optionId] }];
+      setCorrectAnswer({ answers: newAnswers });
+    }
+  };
+
+  // Remove option from category
+  const removeOptionFromCategory = (optionId: string, categoryId: string) => {
+    const newAnswers = answers.map((a: any) =>
+      a.categoryId === categoryId
+        ? { ...a, optionIds: (a.optionIds || []).filter((id: string) => id !== optionId) }
+        : a
+    ).filter((a: any) => a.optionIds.length > 0);
     setCorrectAnswer({ answers: newAnswers });
   };
 
-  const isOptionInCategory = (optionId: string, categoryId: string): boolean => {
-    const answers = correctAnswer.answers || [];
-    const categoryAnswer = answers.find((a: any) => a.categoryId === categoryId);
-    return categoryAnswer?.optionIds?.includes(optionId) || false;
+  // Unassign option from all categories
+  const unassignOption = (optionId: string) => {
+    const newAnswers = answers.map((a: any) => ({
+      ...a,
+      optionIds: (a.optionIds || []).filter((id: string) => id !== optionId),
+    })).filter((a: any) => a.optionIds.length > 0);
+    setCorrectAnswer({ answers: newAnswers });
   };
 
-  const categories = content.categories || [];
-  const options = content.options || [];
+  // Drag handlers
+  const handleDragStart = (e: React.DragEvent, optionId: string) => {
+    setDraggedOptionId(optionId);
+    e.dataTransfer.effectAllowed = 'copy';
+  };
+
+  const handleDragEnd = () => {
+    setDraggedOptionId(null);
+    setDragOverCategoryId(null);
+  };
+
+  const handleDragOver = (e: React.DragEvent, categoryId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setDragOverCategoryId(categoryId);
+  };
+
+  const handleDragLeave = () => {
+    setDragOverCategoryId(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, categoryId: string) => {
+    e.preventDefault();
+    if (draggedOptionId !== null) {
+      addOptionToCategory(draggedOptionId, categoryId);
+    }
+    setDraggedOptionId(null);
+    setDragOverCategoryId(null);
+  };
+
+  const totalAssigned = getTotalAssignedOptions();
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Group Match Configuration</CardTitle>
-        <CardDescription>Create categories and options to match</CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Group Match Configuration</CardTitle>
+            <CardDescription>Create categories and drag options to match them</CardDescription>
+          </div>
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        {/* Instruction Field */}
         <div className="space-y-2">
           <Label htmlFor="instruction">Instruction *</Label>
           <Textarea
@@ -1153,124 +1645,318 @@ const GroupMatchForm: React.FC<{
           />
         </div>
 
+        {/* Status Bar */}
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <span className={categories.length >= 1 ? 'text-green-600' : 'text-muted-foreground'}>
+            Categories: {categories.length}
+          </span>
+          <span className={options.length > 0 ? 'text-green-600' : 'text-muted-foreground'}>
+            Options: {options.length}
+          </span>
+          <span className={totalAssigned === options.length && options.length > 0 ? 'text-green-600' : 'text-amber-600'}>
+            Assigned: {totalAssigned}/{options.length}
+          </span>
+        </div>
+
+        {/* Categories Section */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h4 className="font-medium">Categories</h4>
-            <Button type="button" onClick={addCategory} size="sm">
+            <h4 className="font-medium">Categories (Drop Zones)</h4>
+            <Button type="button" onClick={addCategory} size="sm" disabled={categories.length >= 8}>
               <Plus className="mr-2 h-4 w-4" />
               Add Category
             </Button>
           </div>
 
-          <div className="space-y-4">
-            {categories.map((cat: any, index: number) => (
-              <div key={cat.id} className="p-4 border rounded-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <h5 className="font-medium text-sm">Category {index + 1}</h5>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeCategory(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {categories.map((cat: any, index: number) => {
+              const color = CATEGORY_COLORS[index % CATEGORY_COLORS.length];
+              const optionCount = getOptionCountInCategory(cat.id);
+              const isDragOver = dragOverCategoryId === cat.id;
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Text</Label>
-                    <Input
-                      value={cat.text}
-                      onChange={(e) => updateCategory(index, 'text', e.target.value)}
-                      placeholder="e.g., Plov"
+              return (
+                <div
+                  key={cat.id}
+                  onDragOver={(e) => handleDragOver(e, cat.id)}
+                  onDragLeave={handleDragLeave}
+                  onDrop={(e) => handleDrop(e, cat.id)}
+                  className={`
+                    relative p-3 border-2 rounded-lg transition-all duration-200
+                    ${isDragOver ? 'border-solid scale-105 shadow-lg' : 'border-dashed'}
+                    ${cat.imageUrl ? 'bg-gray-50' : 'bg-gray-100'}
+                  `}
+                  style={{ borderColor: color }}
+                >
+                  {/* Delete button */}
+                  <button
+                    type="button"
+                    onClick={() => removeCategory(cat.id)}
+                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600 z-10"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+
+                  {/* Category Image */}
+                  <div
+                    onClick={() => categoryFileInputRefs.current[cat.id]?.click()}
+                    className="aspect-square mb-2 rounded-lg overflow-hidden cursor-pointer border-2 border-dashed border-gray-300 hover:border-gray-400 flex items-center justify-center bg-white"
+                  >
+                    {cat.imageUrl ? (
+                      <img src={cat.imageUrl} alt={cat.text} className="w-full h-full object-cover" />
+                    ) : (
+                      <Plus className="h-8 w-8 text-gray-400" />
+                    )}
+                  </div>
+                  <input
+                    ref={(el) => { categoryFileInputRefs.current[cat.id] = el; }}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleCategoryImageUpload(cat.id, file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+
+                  {/* Category Name */}
+                  <Input
+                    value={cat.text}
+                    onChange={(e) => updateCategory(cat.id, 'text', e.target.value)}
+                    placeholder="Category name"
+                    className="text-center text-sm mb-2"
+                  />
+
+                  {/* Option count & color indicator */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">{optionCount} options</span>
+                    <div
+                      className="w-4 h-4 rounded-full"
+                      style={{ backgroundColor: color }}
                     />
                   </div>
-
-                  <FileUpload
-                    label="Image (optional)"
-                    value={cat.imageUrl}
-                    onChange={(val) => updateCategory(index, 'imageUrl', val)}
-                    accept="image/*"
-                    id={`cat-${index}-image`}
-                  />
                 </div>
-              </div>
-            ))}
+              );
+            })}
+
             {categories.length === 0 && (
-              <p className="text-sm text-muted-foreground">No categories added yet.</p>
+              <div className="col-span-full text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+                No categories added yet. Click "Add Category" to start.
+              </div>
             )}
           </div>
         </div>
 
+        {/* Options Section */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h4 className="font-medium">Options</h4>
+            <h4 className="font-medium">Options (Drag to Categories)</h4>
             <Button type="button" onClick={addOption} size="sm">
               <Plus className="mr-2 h-4 w-4" />
               Add Option
             </Button>
           </div>
 
-          <div className="space-y-4">
-            {options.map((opt: any, index: number) => (
-              <div key={opt.id} className="p-4 border rounded-lg space-y-3">
-                <div className="flex items-center justify-between">
-                  <h5 className="font-medium text-sm">Option {index + 1}</h5>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeOption(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
+          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            {options.map((opt: any) => {
+              const optionCategoryIds = getOptionCategories(opt.id);
+              const isDragging = draggedOptionId === opt.id;
+              const hasCategories = optionCategoryIds.length > 0;
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label>Text</Label>
-                    <Input
-                      value={opt.text}
-                      onChange={(e) => updateOption(index, 'text', e.target.value)}
-                      placeholder="e.g., Onion"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>Order (optional)</Label>
-                    <Input
-                      type="number"
-                      value={opt.order ?? ''}
-                      onChange={(e) => updateOption(index, 'order', e.target.value ? parseInt(e.target.value) : null)}
-                      placeholder="e.g., 1"
-                      min="1"
-                    />
-                  </div>
-
-                  <FileUpload
-                    label="Image (optional)"
-                    value={opt.imageUrl}
-                    onChange={(val) => updateOption(index, 'imageUrl', val)}
-                    accept="image/*"
-                    id={`opt-${index}-image`}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Belongs to categories:</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {categories.map((cat: any) => (
-                      <label key={cat.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={isOptionInCategory(opt.id, cat.id)}
-                          onChange={() => toggleOptionCategory(opt.id, cat.id)}
-                          className="w-4 h-4"
+              return (
+                <div
+                  key={opt.id}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, opt.id)}
+                  onDragEnd={handleDragEnd}
+                  className={`
+                    relative p-2 border-2 rounded-lg cursor-grab active:cursor-grabbing
+                    transition-all duration-200 bg-white
+                    ${isDragging ? 'opacity-50 scale-95' : 'hover:shadow-md'}
+                    ${hasCategories ? 'border-solid border-gray-400' : 'border-dashed border-gray-300'}
+                  `}
+                >
+                  {/* Category color badges (multiple) */}
+                  {optionCategoryIds.length > 0 && (
+                    <div className="absolute -top-1.5 -left-1.5 flex -space-x-1">
+                      {optionCategoryIds.slice(0, 4).map((catId) => (
+                        <div
+                          key={catId}
+                          className="w-4 h-4 rounded-full border-2 border-white shadow-sm cursor-pointer hover:scale-110"
+                          style={{ backgroundColor: getCategoryColor(catId) }}
+                          title={`Click to remove from ${categories.find((c: any) => c.id === catId)?.text || 'category'}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeOptionFromCategory(opt.id, catId);
+                          }}
                         />
-                        <span className="text-sm">{cat.text || cat.id}</span>
-                      </label>
-                    ))}
+                      ))}
+                      {optionCategoryIds.length > 4 && (
+                        <div className="w-4 h-4 rounded-full border-2 border-white shadow-sm bg-gray-500 text-white text-[8px] flex items-center justify-center">
+                          +{optionCategoryIds.length - 4}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Drag handle */}
+                  <div className="absolute top-1 right-1 text-gray-400">
+                    <GripVertical className="h-3 w-3" />
                   </div>
+
+                  {/* Delete button */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeOption(opt.id);
+                    }}
+                    className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-600 z-10"
+                  >
+                    ×
+                  </button>
+
+                  {/* Option Image */}
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      optionFileInputRefs.current[opt.id]?.click();
+                    }}
+                    className="aspect-square mb-2 rounded overflow-hidden cursor-pointer border border-dashed border-gray-200 hover:border-gray-300 flex items-center justify-center bg-gray-50"
+                  >
+                    {opt.imageUrl ? (
+                      <img src={opt.imageUrl} alt={opt.text} className="w-full h-full object-cover" />
+                    ) : (
+                      <Plus className="h-6 w-6 text-gray-400" />
+                    )}
+                  </div>
+                  <input
+                    ref={(el) => { optionFileInputRefs.current[opt.id] = el; }}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleOptionImageUpload(opt.id, file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+
+                  {/* Option Name */}
+                  <Input
+                    value={opt.text}
+                    onChange={(e) => updateOption(opt.id, 'text', e.target.value)}
+                    placeholder="Name"
+                    className="text-xs text-center mb-1 h-7"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+
+                  {/* Order field */}
+                  <Input
+                    type="number"
+                    value={opt.order ?? ''}
+                    onChange={(e) => updateOption(opt.id, 'order', e.target.value ? parseInt(e.target.value) : null)}
+                    placeholder="Order"
+                    className="text-xs text-center mb-1 h-6"
+                    min="1"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+
+                  {/* Audio controls */}
+                  <div className="flex items-center justify-center gap-1">
+                    {opt.audio ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleAudioPreview(opt.id, opt.audio);
+                          }}
+                          className={`p-1 rounded ${playingAudioId === opt.id ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100'}`}
+                        >
+                          {playingAudioId === opt.id ? (
+                            <Pause className="h-3 w-3" />
+                          ) : (
+                            <Play className="h-3 w-3" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (playingAudioId === opt.id && audioRef.current) {
+                              audioRef.current.pause();
+                              audioRef.current = null;
+                              setPlayingAudioId(null);
+                            }
+                            updateOption(opt.id, 'audio', '');
+                          }}
+                          className="p-1 rounded hover:bg-red-100 text-red-500"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          optionAudioInputRefs.current[opt.id]?.click();
+                        }}
+                        className="p-1 rounded hover:bg-gray-100 text-gray-400"
+                        title="Add audio"
+                      >
+                        <Volume2 className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    ref={(el) => { optionAudioInputRefs.current[opt.id] = el; }}
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleOptionAudioUpload(opt.id, file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+
+                  {/* Unassign button */}
+                  {hasCategories && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        unassignOption(opt.id);
+                      }}
+                      className="w-full mt-1 text-xs text-gray-500 hover:text-red-500"
+                    >
+                      Unassign all
+                    </button>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
+
             {options.length === 0 && (
-              <p className="text-sm text-muted-foreground">No options added yet.</p>
+              <div className="col-span-full text-center py-8 text-muted-foreground border-2 border-dashed rounded-lg">
+                No options added yet. Click "Add Option" to start.
+              </div>
             )}
           </div>
         </div>
 
+        {/* Instructions */}
+        <div className="text-sm text-muted-foreground space-y-1 pt-4 border-t">
+          <p>• Click on category/option images to upload</p>
+          <p>• Drag options to category zones to assign them</p>
+          <p>• Options can belong to multiple categories (drag to add)</p>
+          <p>• Click color badges on options to remove from that category</p>
+          <p>• Click the speaker icon to add optional audio to options</p>
+        </div>
+
+        {/* Feedback Section */}
         <div className="space-y-4 pt-4 border-t">
           <h4 className="font-medium">Feedback (Optional)</h4>
 
@@ -1422,7 +2108,7 @@ const MatchingPairsForm: React.FC<{
     // Convert to base64
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = reader.result as string;
+      const base64 = normalizeBase64DataUrl(reader.result as string, 'image');
       const fileName = file.name;
 
       // Check if this image already exists (by name or content)
@@ -1562,7 +2248,7 @@ const MatchingPairsForm: React.FC<{
   const handleAudioUpload = (cardId: number, file: File) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = reader.result as string;
+      const base64 = normalizeBase64DataUrl(reader.result as string, 'audio');
       updateCardAudio(cardId, base64);
     };
     reader.readAsDataURL(file);

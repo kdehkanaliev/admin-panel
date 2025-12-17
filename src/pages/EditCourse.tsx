@@ -517,20 +517,34 @@ export const EditCourse: React.FC = () => {
 
             <div className="space-y-2">
               <Label htmlFor="intro_video">Introduction Video</Label>
-              {formData.introduction_video && (
-                <p className="text-sm text-muted-foreground mb-2">
-                  Current: {formData.introduction_video.split('/').pop()}
-                </p>
-              )}
+              {/* Show current video or new video preview */}
+              {introVideoFile ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-green-600">New file selected: {introVideoFile.name}</p>
+                  <video
+                    src={URL.createObjectURL(introVideoFile)}
+                    controls
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
+              ) : formData.introduction_video ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Current: {formData.introduction_video.split('/').pop()}
+                  </p>
+                  <video
+                    src={formData.introduction_video}
+                    controls
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
+              ) : null}
               <Input
                 id="intro_video"
                 type="file"
                 accept="video/*"
                 onChange={handleIntroVideoUpload}
               />
-              {introVideoFile && (
-                <p className="text-sm text-muted-foreground">New file selected: {introVideoFile.name}</p>
-              )}
             </div>
           </CardContent>
         </Card>
@@ -574,7 +588,14 @@ export const EditCourse: React.FC = () => {
                   onChange={handleCourseVideoUpload}
                 />
                 {currentVideo.videoFile && (
-                  <p className="text-sm text-muted-foreground">Selected: {currentVideo.videoFile.name}</p>
+                  <div className="mt-2 space-y-2">
+                    <p className="text-sm text-muted-foreground">Selected: {currentVideo.videoFile.name}</p>
+                    <video
+                      src={URL.createObjectURL(currentVideo.videoFile)}
+                      controls
+                      className="w-full max-w-md rounded-lg border"
+                    />
+                  </div>
                 )}
               </div>
 
@@ -661,17 +682,30 @@ export const EditCourse: React.FC = () => {
                               accept="video/*"
                               onChange={handleEditVideoFileChange}
                             />
-                            {editingVideoData.newVideoFile && (
-                              <p className="text-sm text-green-600">
-                                New file selected: {editingVideoData.newVideoFile.name}
-                              </p>
-                            )}
-                            {!editingVideoData.newVideoFile && video.video_url && (
-                              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Video className="h-3 w-3" />
-                                Current: {video.video_url.split('/').pop()}
-                              </p>
-                            )}
+                            {editingVideoData.newVideoFile ? (
+                              <div className="mt-2 space-y-2">
+                                <p className="text-sm text-green-600">
+                                  New file selected: {editingVideoData.newVideoFile.name}
+                                </p>
+                                <video
+                                  src={URL.createObjectURL(editingVideoData.newVideoFile)}
+                                  controls
+                                  className="w-full max-w-sm rounded-lg border"
+                                />
+                              </div>
+                            ) : video.video_url && video.video_url.startsWith('http') ? (
+                              <div className="mt-2 space-y-2">
+                                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <Video className="h-3 w-3" />
+                                  Current: {video.video_url.split('/').pop()}
+                                </p>
+                                <video
+                                  src={video.video_url}
+                                  controls
+                                  className="w-full max-w-sm rounded-lg border"
+                                />
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                       ) : (
