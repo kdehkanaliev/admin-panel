@@ -334,7 +334,7 @@ const MatchCardForm: React.FC<{
     setContent({ ...content, pairs: newPairs });
   };
 
-  const renderPairInput = (pairIndex: number, side: 'left' | 'right', item: any, itemIndex: number) => {
+  const renderPairInput = (pairIndex: number, side: 'left' | 'right', item: any) => {
     const type = item?.type || (side === 'left' ? 'image' : 'text');
     const value = item?.value || '';
     const sideLabel = side === 'left' ? 'Left' : 'Right';
@@ -416,8 +416,8 @@ const MatchCardForm: React.FC<{
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {renderPairInput(index, 'left', pairs[index * 2], index * 2)}
-              {renderPairInput(index, 'right', pairs[index * 2 + 1], index * 2 + 1)}
+              {renderPairInput(index, 'left', pairs[index * 2])}
+              {renderPairInput(index, 'right', pairs[index * 2 + 1])}
             </div>
           </div>
         ))}
@@ -2054,18 +2054,6 @@ const PAIR_COLORS = [
   '#ec4899', // pink
 ];
 
-type CardContentType = 'image' | 'audio' | 'text';
-
-interface MatchingCard {
-  id: number;
-  contentType: CardContentType;
-  contentData: string;
-  name?: string;
-  // Backward compatibility
-  image?: string;
-  audio?: string;
-}
-
 const MatchingPairsForm: React.FC<{
   content: any;
   setContent: (c: any) => void;
@@ -2076,13 +2064,9 @@ const MatchingPairsForm: React.FC<{
   const [isSelectionMode, setIsSelectionMode] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [uploadingCell, setUploadingCell] = React.useState<[number, number] | null>(null);
-  const [contentTypeForUpload, setContentTypeForUpload] = React.useState<CardContentType>('image');
-  const [showContentTypeDialog, setShowContentTypeDialog] = React.useState(false);
-  const [textInputValue, setTextInputValue] = React.useState('');
-  const [showTextInputDialog, setShowTextInputDialog] = React.useState(false);
 
   const grid: (number | null)[][] = content.grid || Array(4).fill(null).map(() => Array(4).fill(null));
-  const cards: MatchingCard[] = content.cards || [];
+  const cards: { id: number; image: string; name?: string; audio?: string }[] = content.cards || [];
   const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
@@ -2114,23 +2098,9 @@ const MatchingPairsForm: React.FC<{
   };
 
   // Get card by ID
-  const getCard = (cardId: number | null): MatchingCard | null => {
+  const getCard = (cardId: number | null) => {
     if (cardId === null) return null;
-    return cards.find(c => c.id === cardId) || null;
-  };
-
-  // Get content data from card (handles backward compatibility)
-  const getCardContentData = (card: MatchingCard): string => {
-    if (card.contentData) return card.contentData;
-    if (card.image) return card.image; // Backward compatibility
-    return '';
-  };
-
-  // Get content type from card (handles backward compatibility)
-  const getCardContentType = (card: MatchingCard): CardContentType => {
-    if (card.contentType) return card.contentType;
-    if (card.image) return 'image'; // Backward compatibility
-    return 'image';
+    return cards.find(c => c.id === cardId);
   };
 
   // Find which pair a cell belongs to
@@ -2181,49 +2151,10 @@ const MatchingPairsForm: React.FC<{
         setSelectedCell(null);
       }
     } else {
-      // Normal mode - show content type selection dialog
+      // Normal mode - open file upload for this cell
       setUploadingCell([row, col]);
-      setShowContentTypeDialog(true);
-    }
-  };
-
-  // Handle content type selection
-  const handleContentTypeSelect = (type: CardContentType) => {
-    setContentTypeForUpload(type);
-    setShowContentTypeDialog(false);
-
-    if (type === 'text') {
-      setShowTextInputDialog(true);
-    } else {
-      // Trigger file upload for image/audio
       fileInputRef.current?.click();
     }
-  };
-
-  // Handle text input submission
-  const handleTextSubmit = () => {
-    if (!uploadingCell || !textInputValue.trim()) return;
-
-    const [row, col] = uploadingCell;
-    const newCardId = cards.length > 0 ? Math.max(...cards.map(c => c.id)) + 1 : 1;
-
-    // Create new text card
-    const newCard: MatchingCard = {
-      id: newCardId,
-      contentType: 'text',
-      contentData: textInputValue.trim(),
-      name: textInputValue.trim().substring(0, 30),
-    };
-
-    // Add card and update grid
-    const newCards = [...cards, newCard];
-    const newGrid = grid.map(r => [...r]);
-    newGrid[row][col] = newCardId;
-
-    setContent({ ...content, cards: newCards, grid: newGrid });
-    setTextInputValue('');
-    setShowTextInputDialog(false);
-    setUploadingCell(null);
   };
 
   // Handle file upload
@@ -2233,29 +2164,14 @@ const MatchingPairsForm: React.FC<{
 
     const [row, col] = uploadingCell;
 
-    // Validate file type
-    const isImage = contentTypeForUpload === 'image' && file.type.startsWith('image/');
-    const isAudio = contentTypeForUpload === 'audio' && file.type.startsWith('audio/');
-
-    if (!isImage && !isAudio) {
-      alert(`Please select a valid ${contentTypeForUpload} file`);
-      setUploadingCell(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-
     // Convert to base64
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = normalizeBase64DataUrl(reader.result as string, contentTypeForUpload);
+      const base64 = normalizeBase64DataUrl(reader.result as string, 'image');
       const fileName = file.name;
 
-      // Check if this content already exists (by name or content)
-      let existingCard = cards.find(c =>
-        c.name === fileName ||
-        getCardContentData(c) === base64 ||
-        (c.image === base64) // Backward compatibility
-      );
+      // Check if this image already exists (by name or content)
+      let existingCard = cards.find(c => c.name === fileName || c.image === base64);
 
       if (existingCard) {
         // Check if this card is already used twice
