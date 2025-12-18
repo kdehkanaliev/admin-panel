@@ -17,7 +17,7 @@ const GAME_TYPES = [
   { value: 'shadow_match', label: 'Shadow Match' },
   { value: 'color_match', label: 'Color Match' },
   { value: 'sort_it', label: 'Sort It' },
-  { value: 'group_match', label: 'Group & Match' },
+  { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
 ];
 

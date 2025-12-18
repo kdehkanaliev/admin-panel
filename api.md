@@ -520,7 +520,7 @@ Match colors correctly.
 ### 7. Sort It
 Categorize cards into correct categories.
 
-### 8. Group & Match
+### 8. Look & find
 Categorization is a game where players identify and select items that belong to a specific target category.
 
 ## Error Handling

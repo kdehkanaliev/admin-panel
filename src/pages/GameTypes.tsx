@@ -71,8 +71,8 @@ const gameTypes: GameType[] = [
     color: "bg-orange-500",
   },
   {
-    id: "group_match",
-    label: "Group & Match",
+    id: "look_and_find",
+    label: "Look & find",
     description: "Group related items together",
     icon: <Grid3x3 className="h-12 w-12" />,
     color: "bg-teal-500",

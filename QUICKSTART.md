@@ -54,7 +54,7 @@ Make sure your backend is running on `http://localhost:6982` before attempting t
 5. **Shadow Match** - Match objects with shadows
 6. **Color Match** - Match colors
 7. **Sort It** - Categorize cards
-8. **Group & Match** - Select items in a category
+8. **Look & find** - Select items in a category
 
 ## JSON Structure Examples
 

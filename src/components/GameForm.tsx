@@ -18,7 +18,7 @@ const GAME_TYPES = [
   { value: 'shadow_match', label: 'Shadow Match' },
   { value: 'color_match', label: 'Color Match' },
   { value: 'sort_it', label: 'Sort It' },
-  { value: 'group_match', label: 'Group & Match' },
+  { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
 ];
 
@@ -217,7 +217,7 @@ function getInitialContent(type: Game['type']): any {
       return { colors: [], objects: [] };
     case 'sort_it':
       return { categories: [], items: [] };
-    case 'group_match':
+    case 'look_and_find':
       return { categories: [], options: [], instruction: '' };
     case 'matching_pairs':
       return {
@@ -245,7 +245,7 @@ function getInitialCorrectAnswer(type: Game['type']): any {
       return { word: '', order: [] };
     case 'sort_it':
       return {};
-    case 'group_match':
+    case 'look_and_find':
       return { answers: [] };
     case 'matching_pairs':
       return { pairs: [] };
@@ -278,7 +278,7 @@ function renderTypeSpecificForm(
       return <ColorMatchForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     case 'sort_it':
       return <SortItForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
-    case 'group_match':
+    case 'look_and_find':
       return <GroupMatchForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} feedback={feedback} setFeedback={setFeedback} />;
     case 'matching_pairs':
       return <MatchingPairsForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;

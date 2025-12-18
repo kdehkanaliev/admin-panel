@@ -13,7 +13,7 @@ A modern admin panel for managing the Ibrat Kids educational platform. Built wit
   - Shadow Match
   - Color Match
   - Sort It
-  - Group & Match
+  - Look & find
 - **Authentication**: Secure login system with JWT
 - **Responsive Design**: Mobile-friendly interface
 - **Modern UI**: Built with shadcn/ui components and Tailwind CSS
@@ -97,7 +97,7 @@ The admin panel supports all 8 game types:
 5. **Shadow Match**: Match objects with their shadows
 6. **Color Match**: Match colors correctly
 7. **Sort It**: Categorize cards into correct categories
-8. **Group & Match**: Identify and select items that belong to a category
+8. **Look & find**: Identify and select items that belong to a category
 
 ## Build for Production
 
