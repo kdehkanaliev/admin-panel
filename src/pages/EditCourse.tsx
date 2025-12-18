@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
+import { GameSelector } from '@/components/GameSelector';
 
 export const EditCourse: React.FC = () => {
   const navigate = useNavigate();
@@ -53,6 +54,7 @@ export const EditCourse: React.FC = () => {
   });
   // Track replacement files for existing videos (keyed by original video_url)
   const [replacementVideoFiles, setReplacementVideoFiles] = useState<Map<string, File>>(new Map());
+  const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (id) {
@@ -90,6 +92,7 @@ export const EditCourse: React.FC = () => {
       }));
 
       setCourseVideos(normalizedVideos);
+      setSelectedGameIds(course.games || []);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -283,6 +286,11 @@ export const EditCourse: React.FC = () => {
       formDataToSend.append('duration', formData.duration.toString());
       formDataToSend.append('introduction_text', formData.introduction_text);
       formDataToSend.append('isActive', formData.isActive.toString());
+
+      // Add games
+      if (selectedGameIds.length > 0) {
+        formDataToSend.append('games', JSON.stringify(selectedGameIds));
+      }
 
       // Add files only if they were changed
       if (thumbnailFile) {
@@ -771,6 +779,11 @@ export const EditCourse: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        <GameSelector
+          selectedGameIds={selectedGameIds}
+          onChange={setSelectedGameIds}
+        />
 
         <div className="flex gap-2 justify-end">
           <Button type="button" variant="outline" onClick={() => navigate('/courses')}>

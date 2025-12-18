@@ -41,6 +41,7 @@ export const GameForm: React.FC<GameFormProps> = ({
   onCancel,
   isEditing = false,
 }) => {
+  const [name, setName] = useState<string>(initialData?.name || '');
   const [type, setType] = useState<Game['type']>(initialData?.type || 'match_card');
   const [difficulty, setDifficulty] = useState<Game['difficulty']>(initialData?.difficulty || 'easy');
   const [points, setPoints] = useState<number>(initialData?.points || 10);
@@ -66,6 +67,7 @@ export const GameForm: React.FC<GameFormProps> = ({
 
     try {
       const gameData: Partial<Game> = {
+        name,
         type,
         difficulty,
         content,
@@ -99,6 +101,18 @@ export const GameForm: React.FC<GameFormProps> = ({
           <CardDescription>Configure the game type and settings</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="name">Game Name *</Label>
+            <Input
+              id="name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              placeholder="Enter a descriptive name for this game"
+            />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="type">Game Type *</Label>
@@ -287,7 +301,7 @@ const MatchCardForm: React.FC<{
       pairs: [
         ...(content.pairs || []),
         { id: newId, type: 'image', value: '' },
-        { id: newId + 1, type: 'word', value: '' },
+        { id: newId + 1, type: 'text', value: '' },
       ],
     });
     setCorrectAnswer({
@@ -306,11 +320,72 @@ const MatchCardForm: React.FC<{
     setCorrectAnswer({ ...correctAnswer, matches: newMatches });
   };
 
-  const updatePair = (index: number, field: 'image' | 'word', value: string) => {
+  const updatePairItem = (index: number, side: 'left' | 'right', field: 'type' | 'value', value: string) => {
     const newPairs = [...content.pairs];
-    const pairIndex = field === 'image' ? index * 2 : index * 2 + 1;
-    newPairs[pairIndex] = { ...newPairs[pairIndex], value };
+    const pairIndex = side === 'left' ? index * 2 : index * 2 + 1;
+
+    if (field === 'type') {
+      // When changing type, clear the value
+      newPairs[pairIndex] = { ...newPairs[pairIndex], type: value, value: '' };
+    } else {
+      newPairs[pairIndex] = { ...newPairs[pairIndex], value };
+    }
+
     setContent({ ...content, pairs: newPairs });
+  };
+
+  const renderPairInput = (pairIndex: number, side: 'left' | 'right', item: any, itemIndex: number) => {
+    const type = item?.type || (side === 'left' ? 'image' : 'text');
+    const value = item?.value || '';
+    const sideLabel = side === 'left' ? 'Left' : 'Right';
+
+    return (
+      <div className="space-y-2">
+        <Label htmlFor={`pair-${pairIndex}-${side}-type`}>{sideLabel} Content Type *</Label>
+        <Select
+          id={`pair-${pairIndex}-${side}-type`}
+          value={type}
+          onChange={(e) => updatePairItem(pairIndex, side, 'type', e.target.value)}
+        >
+          <option value="image">Image</option>
+          <option value="audio">Audio</option>
+          <option value="text">Text</option>
+        </Select>
+
+        {type === 'image' && (
+          <FileUpload
+            label="Upload Image *"
+            value={value}
+            onChange={(val) => updatePairItem(pairIndex, side, 'value', val)}
+            accept="image/*"
+            id={`pair-${pairIndex}-${side}-content`}
+          />
+        )}
+
+        {type === 'audio' && (
+          <FileUpload
+            label="Upload Audio *"
+            value={value}
+            onChange={(val) => updatePairItem(pairIndex, side, 'value', val)}
+            accept="audio/*"
+            id={`pair-${pairIndex}-${side}-content`}
+          />
+        )}
+
+        {type === 'text' && (
+          <div className="space-y-2">
+            <Label htmlFor={`pair-${pairIndex}-${side}-text`}>Text Content *</Label>
+            <Input
+              id={`pair-${pairIndex}-${side}-text`}
+              value={value}
+              onChange={(e) => updatePairItem(pairIndex, side, 'value', e.target.value)}
+              placeholder="Enter text..."
+              required
+            />
+          </div>
+        )}
+      </div>
+    );
   };
 
   const pairs = content.pairs || [];
@@ -322,7 +397,7 @@ const MatchCardForm: React.FC<{
         <div className="flex items-center justify-between">
           <div>
             <CardTitle>Match Card Pairs</CardTitle>
-            <CardDescription>Create pairs of images and words to match</CardDescription>
+            <CardDescription>Create pairs to match - support for image, audio, and text content</CardDescription>
           </div>
           <Button type="button" onClick={addPair} size="sm">
             <Plus className="mr-2 h-4 w-4" />
@@ -341,24 +416,8 @@ const MatchCardForm: React.FC<{
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FileUpload
-                label="Image *"
-                value={pairs[index * 2]?.value}
-                onChange={(val) => updatePair(index, 'image', val)}
-                accept="image/*"
-                id={`pair-${index}-image`}
-              />
-
-              <div className="space-y-2">
-                <Label htmlFor={`pair-${index}-word`}>Word *</Label>
-                <Input
-                  id={`pair-${index}-word`}
-                  value={pairs[index * 2 + 1]?.value || ''}
-                  onChange={(e) => updatePair(index, 'word', e.target.value)}
-                  placeholder="e.g., CAT"
-                  required
-                />
-              </div>
+              {renderPairInput(index, 'left', pairs[index * 2], index * 2)}
+              {renderPairInput(index, 'right', pairs[index * 2 + 1], index * 2 + 1)}
             </div>
           </div>
         ))}
@@ -1995,6 +2054,18 @@ const PAIR_COLORS = [
   '#ec4899', // pink
 ];
 
+type CardContentType = 'image' | 'audio' | 'text';
+
+interface MatchingCard {
+  id: number;
+  contentType: CardContentType;
+  contentData: string;
+  name?: string;
+  // Backward compatibility
+  image?: string;
+  audio?: string;
+}
+
 const MatchingPairsForm: React.FC<{
   content: any;
   setContent: (c: any) => void;
@@ -2005,9 +2076,13 @@ const MatchingPairsForm: React.FC<{
   const [isSelectionMode, setIsSelectionMode] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [uploadingCell, setUploadingCell] = React.useState<[number, number] | null>(null);
+  const [contentTypeForUpload, setContentTypeForUpload] = React.useState<CardContentType>('image');
+  const [showContentTypeDialog, setShowContentTypeDialog] = React.useState(false);
+  const [textInputValue, setTextInputValue] = React.useState('');
+  const [showTextInputDialog, setShowTextInputDialog] = React.useState(false);
 
   const grid: (number | null)[][] = content.grid || Array(4).fill(null).map(() => Array(4).fill(null));
-  const cards: { id: number; image: string; name?: string; audio?: string }[] = content.cards || [];
+  const cards: MatchingCard[] = content.cards || [];
   const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
@@ -2039,9 +2114,23 @@ const MatchingPairsForm: React.FC<{
   };
 
   // Get card by ID
-  const getCard = (cardId: number | null) => {
+  const getCard = (cardId: number | null): MatchingCard | null => {
     if (cardId === null) return null;
-    return cards.find(c => c.id === cardId);
+    return cards.find(c => c.id === cardId) || null;
+  };
+
+  // Get content data from card (handles backward compatibility)
+  const getCardContentData = (card: MatchingCard): string => {
+    if (card.contentData) return card.contentData;
+    if (card.image) return card.image; // Backward compatibility
+    return '';
+  };
+
+  // Get content type from card (handles backward compatibility)
+  const getCardContentType = (card: MatchingCard): CardContentType => {
+    if (card.contentType) return card.contentType;
+    if (card.image) return 'image'; // Backward compatibility
+    return 'image';
   };
 
   // Find which pair a cell belongs to
@@ -2092,10 +2181,49 @@ const MatchingPairsForm: React.FC<{
         setSelectedCell(null);
       }
     } else {
-      // Normal mode - open file upload for this cell
+      // Normal mode - show content type selection dialog
       setUploadingCell([row, col]);
+      setShowContentTypeDialog(true);
+    }
+  };
+
+  // Handle content type selection
+  const handleContentTypeSelect = (type: CardContentType) => {
+    setContentTypeForUpload(type);
+    setShowContentTypeDialog(false);
+
+    if (type === 'text') {
+      setShowTextInputDialog(true);
+    } else {
+      // Trigger file upload for image/audio
       fileInputRef.current?.click();
     }
+  };
+
+  // Handle text input submission
+  const handleTextSubmit = () => {
+    if (!uploadingCell || !textInputValue.trim()) return;
+
+    const [row, col] = uploadingCell;
+    const newCardId = cards.length > 0 ? Math.max(...cards.map(c => c.id)) + 1 : 1;
+
+    // Create new text card
+    const newCard: MatchingCard = {
+      id: newCardId,
+      contentType: 'text',
+      contentData: textInputValue.trim(),
+      name: textInputValue.trim().substring(0, 30),
+    };
+
+    // Add card and update grid
+    const newCards = [...cards, newCard];
+    const newGrid = grid.map(r => [...r]);
+    newGrid[row][col] = newCardId;
+
+    setContent({ ...content, cards: newCards, grid: newGrid });
+    setTextInputValue('');
+    setShowTextInputDialog(false);
+    setUploadingCell(null);
   };
 
   // Handle file upload
@@ -2105,14 +2233,29 @@ const MatchingPairsForm: React.FC<{
 
     const [row, col] = uploadingCell;
 
+    // Validate file type
+    const isImage = contentTypeForUpload === 'image' && file.type.startsWith('image/');
+    const isAudio = contentTypeForUpload === 'audio' && file.type.startsWith('audio/');
+
+    if (!isImage && !isAudio) {
+      alert(`Please select a valid ${contentTypeForUpload} file`);
+      setUploadingCell(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     // Convert to base64
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = normalizeBase64DataUrl(reader.result as string, 'image');
+      const base64 = normalizeBase64DataUrl(reader.result as string, contentTypeForUpload);
       const fileName = file.name;
 
-      // Check if this image already exists (by name or content)
-      let existingCard = cards.find(c => c.name === fileName || c.image === base64);
+      // Check if this content already exists (by name or content)
+      let existingCard = cards.find(c =>
+        c.name === fileName ||
+        getCardContentData(c) === base64 ||
+        (c.image === base64) // Backward compatibility
+      );
 
       if (existingCard) {
         // Check if this card is already used twice

@@ -60,6 +60,7 @@ export interface LoginResponse {
 // Game Types
 export interface Game {
   _id: string;
+  name: string;
   type: 'match_card' | 'odd_one_out' | 'write_letter' | 'word_builder' | 'shadow_match' | 'color_match' | 'sort_it' | 'group_match' | 'matching_pairs';
   level?: number;
   difficulty: 'easy' | 'medium' | 'hard';
@@ -134,6 +135,7 @@ export interface Course {
   introduction_video: string;
   introduction_text: string;
   course_videos: CourseVideo[];
+  games?: string[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
 import type { Game } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { Plus, Pencil, Trash2, Filter } from 'lucide-react';
+import { Plus, Pencil, Trash2, Filter, ArrowLeft } from 'lucide-react';
 
 const GAME_TYPES = [
   { value: 'match_card', label: 'Match Card' },
@@ -18,6 +18,7 @@ const GAME_TYPES = [
   { value: 'color_match', label: 'Color Match' },
   { value: 'sort_it', label: 'Sort It' },
   { value: 'group_match', label: 'Group & Match' },
+  { value: 'matching_pairs', label: 'Matching Pairs' },
 ];
 
 const DIFFICULTIES = [
@@ -28,11 +29,12 @@ const DIFFICULTIES = [
 
 export const Games: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [games, setGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState({
-    type: '',
+    type: searchParams.get('type') || '',
     difficulty: '',
   });
 
@@ -85,12 +87,31 @@ export const Games: React.FC = () => {
     );
   }
 
+  const currentGameType = GAME_TYPES.find(t => t.value === filters.type);
+
   return (
     <div className="space-y-6">
+      {filters.type && (
+        <Button
+          variant="ghost"
+          onClick={() => navigate('/games/types')}
+          className="mb-2"
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Game Types
+        </Button>
+      )}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Games</h1>
-          <p className="text-muted-foreground">Manage game content across all types</p>
+          <h1 className="text-3xl font-bold">
+            {currentGameType ? `${currentGameType.label} Games` : 'Games'}
+          </h1>
+          <p className="text-muted-foreground">
+            {currentGameType
+              ? `Manage ${currentGameType.label} game content`
+              : 'Manage game content across all types'
+            }
+          </p>
         </div>
         <Button onClick={() => navigate('/games/create')}>
           <Plus className="mr-2 h-4 w-4" />
@@ -158,6 +179,7 @@ export const Games: React.FC = () => {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Name</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Difficulty</TableHead>
                 <TableHead>Points</TableHead>
@@ -168,6 +190,9 @@ export const Games: React.FC = () => {
               {games.map((game) => (
                 <TableRow key={game._id}>
                   <TableCell className="font-medium">
+                    {game.name || 'Untitled'}
+                  </TableCell>
+                  <TableCell>
                     {GAME_TYPES.find((t) => t.value === game.type)?.label || game.type}
                   </TableCell>
                   <TableCell>

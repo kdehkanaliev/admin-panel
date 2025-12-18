@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
 import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
+import { GameSelector } from '@/components/GameSelector';
 
 export const CreateCourse: React.FC = () => {
   const navigate = useNavigate();
@@ -38,6 +39,7 @@ export const CreateCourse: React.FC = () => {
   });
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
   const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
+  const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
 
   const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -161,6 +163,11 @@ export const CreateCourse: React.FC = () => {
       formDataToSend.append('duration', formData.duration.toString());
       formDataToSend.append('introduction_text', formData.introduction_text);
       formDataToSend.append('isActive', formData.isActive.toString());
+
+      // Add games if any selected
+      if (selectedGameIds.length > 0) {
+        formDataToSend.append('games', JSON.stringify(selectedGameIds));
+      }
 
       // Add files
       formDataToSend.append('thumbnail', thumbnailFile);
@@ -450,6 +457,11 @@ export const CreateCourse: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        <GameSelector
+          selectedGameIds={selectedGameIds}
+          onChange={setSelectedGameIds}
+        />
 
         <div className="flex gap-2 justify-end">
           <Button type="button" variant="outline" onClick={() => navigate('/courses')}>

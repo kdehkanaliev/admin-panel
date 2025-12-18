@@ -7,6 +7,7 @@ import { Register } from '@/pages/Register';
 import { Dashboard } from '@/pages/Dashboard';
 import { Users } from '@/pages/Users';
 import { Games } from '@/pages/Games';
+import GameTypes from '@/pages/GameTypes';
 import { CreateGame } from '@/pages/CreateGame';
 import { EditGame } from '@/pages/EditGame';
 import { Courses } from '@/pages/Courses';
@@ -65,6 +66,14 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Users />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/games/types"
+        element={
+          <ProtectedRoute>
+            <GameTypes />
           </ProtectedRoute>
         }
       />

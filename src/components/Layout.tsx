@@ -16,7 +16,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const navigation = [
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
     { name: 'Users', href: '/users', icon: Users },
-    { name: 'Games', href: '/games', icon: Gamepad2 },
+    { name: 'Games', href: '/games/types', icon: Gamepad2 },
     { name: 'Courses', href: '/courses', icon: BookOpen },
   ];
 
