@@ -142,6 +142,16 @@ export interface Course {
   updatedAt: string;
 }
 
+// Avatar Types
+export interface Avatar {
+  _id: string;
+  name: string;
+  imageUrl: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // API Client
 export const api = {
   // Auth
@@ -380,6 +390,63 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Avatars
+  avatars: {
+    getAll: async (): Promise<Avatar[]> => {
+      const response = await fetch(`${API_BASE_URL}/avatars`, {
+        headers: getAuthHeader(),
+      });
+      const avatars = await handleResponse<Avatar[]>(response);
+      return avatars.map(avatar => ({
+        ...avatar,
+        _id: avatar._id || (avatar as any).id,
+      }));
+    },
+
+    getById: async (id: string): Promise<Avatar> => {
+      const response = await fetch(`${API_BASE_URL}/avatars/${id}`, {
+        headers: getAuthHeader(),
+      });
+      const avatar = await handleResponse<Avatar>(response);
+      return {
+        ...avatar,
+        _id: avatar._id || (avatar as any).id,
+      };
+    },
+
+    create: async (avatarData: { name: string; imageUrl: string }): Promise<Avatar> => {
+      const response = await fetch(`${API_BASE_URL}/avatars`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(avatarData),
+      });
+      return handleResponse<Avatar>(response);
+    },
+
+    update: async (id: string, avatarData: { name?: string; imageUrl?: string }): Promise<Avatar> => {
+      const response = await fetch(`${API_BASE_URL}/avatars/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(avatarData),
+      });
+      return handleResponse<Avatar>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/avatars/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader(),
       });

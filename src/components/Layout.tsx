@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import { LayoutDashboard, Users, Gamepad2, BookOpen, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, Gamepad2, BookOpen, LogOut, User } from 'lucide-react';
 import logo from '@/assets/logo.png';
 
 interface LayoutProps {
@@ -18,6 +18,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: 'Users', href: '/users', icon: Users },
     { name: 'Games', href: '/games/types', icon: Gamepad2 },
     { name: 'Courses', href: '/courses', icon: BookOpen },
+    { name: 'Avatars', href: '/avatars', icon: User },
   ];
 
   return (
