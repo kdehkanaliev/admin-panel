@@ -70,6 +70,7 @@ export interface Game {
   timeLimit?: number;
   feedback?: any;
   isActive?: boolean;
+  random?: boolean;
 }
 
 // Progress Types

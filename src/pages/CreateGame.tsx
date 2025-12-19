@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { GameForm } from '@/components/GameForm';
 import { api, ApiError } from '@/lib/api';
 import type { Game } from '@/lib/api';
@@ -8,11 +8,34 @@ import { Button } from '@/components/ui/button';
 
 export const CreateGame: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Get type from URL parameter
+  const typeParam = searchParams.get('type') as Game['type'] | null;
+
+  // Valid game types
+  const validTypes: Game['type'][] = [
+    'match_card',
+    'odd_one_out',
+    'write_letter',
+    'word_builder',
+    'shadow_match',
+    'color_match',
+    'sort_it',
+    'look_and_find',
+    'matching_pairs'
+  ];
+
+  // Create initial data with type if valid
+  const initialData: Partial<Game> | undefined =
+    typeParam && validTypes.includes(typeParam)
+      ? { type: typeParam }
+      : undefined;
 
   const handleSubmit = async (gameData: Partial<Game>) => {
     try {
       await api.games.create(gameData as Omit<Game, 'id'>);
-      navigate('/games');
+      navigate('/games/types');
     } catch (err) {
       if (err instanceof ApiError) {
         throw new Error(err.message);
@@ -23,7 +46,7 @@ export const CreateGame: React.FC = () => {
   };
 
   const handleCancel = () => {
-    navigate('/games');
+    navigate('/games/types');
   };
 
   return (
@@ -32,7 +55,7 @@ export const CreateGame: React.FC = () => {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => navigate('/games')}
+          onClick={() => navigate('/games/types')}
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
@@ -43,6 +66,7 @@ export const CreateGame: React.FC = () => {
       </div>
 
       <GameForm
+        initialData={initialData}
         onSubmit={handleSubmit}
         onCancel={handleCancel}
         isEditing={false}

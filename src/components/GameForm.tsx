@@ -47,6 +47,7 @@ export const GameForm: React.FC<GameFormProps> = ({
   const [points, setPoints] = useState<number>(initialData?.points || 10);
   const [timeLimit, setTimeLimit] = useState<number | undefined>(initialData?.timeLimit);
   const [isActive, setIsActive] = useState<boolean>(initialData?.isActive ?? true);
+  const [random, setRandom] = useState<boolean>(initialData?.random ?? false);
   const [content, setContent] = useState<any>(initialData?.content || getInitialContent(initialData?.type || 'match_card'));
   const [correctAnswer, setCorrectAnswer] = useState<any>(initialData?.correctAnswer || getInitialCorrectAnswer(initialData?.type || 'match_card'));
   const [feedback, setFeedback] = useState<any>(initialData?.feedback || {});
@@ -78,6 +79,11 @@ export const GameForm: React.FC<GameFormProps> = ({
       if (timeLimit) gameData.timeLimit = timeLimit;
       if (Object.keys(feedback).length > 0) gameData.feedback = feedback;
       gameData.isActive = isActive;
+
+      // Add random field for games that support shuffling (exclude matching_pairs and match_card)
+      if (type !== 'matching_pairs' && type !== 'match_card') {
+        gameData.random = random;
+      }
 
       await onSubmit(gameData);
     } catch (err: any) {
@@ -184,6 +190,21 @@ export const GameForm: React.FC<GameFormProps> = ({
               Active (game will be available to users)
             </Label>
           </div>
+
+          {type !== 'matching_pairs' && type !== 'match_card' && (
+            <div className="flex items-center space-x-2">
+              <input
+                id="random"
+                type="checkbox"
+                checked={random}
+                onChange={(e) => setRandom(e.target.checked)}
+                className="w-4 h-4 rounded border-gray-300"
+              />
+              <Label htmlFor="random" className="font-normal cursor-pointer">
+                Shuffle options (randomize the order of options)
+              </Label>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -441,7 +462,7 @@ const OddOneOutForm: React.FC<{
     const newId = Date.now();
     setContent({
       ...content,
-      items: [...(content.items || []), { id: newId, value: '', image: '' }],
+      items: [...(content.items || []), { id: newId, value: '', image: '', audio: '' }],
     });
   };
 
@@ -456,7 +477,7 @@ const OddOneOutForm: React.FC<{
     }
   };
 
-  const updateItem = (index: number, field: 'value' | 'image', val: string) => {
+  const updateItem = (index: number, field: 'value' | 'image' | 'audio', val: string) => {
     const newItems = [...content.items];
     newItems[index] = { ...newItems[index], [field]: val };
     setContent({ ...content, items: newItems });
@@ -503,7 +524,7 @@ const OddOneOutForm: React.FC<{
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor={`item-${index}-value`}>Name *</Label>
                 <Input
@@ -515,13 +536,23 @@ const OddOneOutForm: React.FC<{
                 />
               </div>
 
-              <FileUpload
-                label="Image *"
-                value={item.image}
-                onChange={(val) => updateItem(index, 'image', val)}
-                accept="image/*"
-                id={`item-${index}-image`}
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FileUpload
+                  label="Image *"
+                  value={item.image}
+                  onChange={(val) => updateItem(index, 'image', val)}
+                  accept="image/*"
+                  id={`item-${index}-image`}
+                />
+
+                <FileUpload
+                  label="Audio (optional)"
+                  value={item.audio || ''}
+                  onChange={(val) => updateItem(index, 'audio', val)}
+                  accept="audio/*"
+                  id={`item-${index}-audio`}
+                />
+              </div>
             </div>
           </div>
         ))}
@@ -581,13 +612,23 @@ const WriteLetterForm: React.FC<{
           </div>
         </div>
 
-        <FileUpload
-          label="Example Image"
-          value={content.example || ''}
-          onChange={(val) => setContent({ ...content, example: val })}
-          accept="image/*"
-          id="letter-example"
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FileUpload
+            label="Example Image"
+            value={content.example || ''}
+            onChange={(val) => setContent({ ...content, example: val })}
+            accept="image/*"
+            id="letter-example"
+          />
+
+          <FileUpload
+            label="Letter Audio (optional)"
+            value={content.audio || ''}
+            onChange={(val) => setContent({ ...content, audio: val })}
+            accept="audio/*"
+            id="letter-audio"
+          />
+        </div>
       </CardContent>
     </Card>
   );
@@ -646,13 +687,23 @@ const WordBuilderForm: React.FC<{
           </div>
         </div>
 
-        <FileUpload
-          label="Target Word Image *"
-          value={content.image || ''}
-          onChange={(val) => setContent({ ...content, image: val })}
-          accept="image/*"
-          id="word-image"
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FileUpload
+            label="Target Word Image *"
+            value={content.image || ''}
+            onChange={(val) => setContent({ ...content, image: val })}
+            accept="image/*"
+            id="word-image"
+          />
+
+          <FileUpload
+            label="Word Audio (optional)"
+            value={content.audio || ''}
+            onChange={(val) => setContent({ ...content, audio: val })}
+            accept="audio/*"
+            id="word-audio"
+          />
+        </div>
       </CardContent>
     </Card>
   );
@@ -671,7 +722,7 @@ const ShadowMatchForm: React.FC<{
 
     setContent({
       ...content,
-      objects: [...(content.objects || []), { id: objId, image: '' }],
+      objects: [...(content.objects || []), { id: objId, image: '', audio: '' }],
       shadows: [...(content.shadows || []), { id: shadowId, image: '' }],
     });
 
@@ -693,9 +744,9 @@ const ShadowMatchForm: React.FC<{
     setCorrectAnswer({ ...correctAnswer, matches: newMatches });
   };
 
-  const updateObject = (index: number, value: string) => {
+  const updateObject = (index: number, field: 'image' | 'audio', value: string) => {
     const newObjects = [...content.objects];
-    newObjects[index] = { ...newObjects[index], image: value };
+    newObjects[index] = { ...newObjects[index], [field]: value };
     setContent({ ...content, objects: newObjects });
   };
 
@@ -731,21 +782,31 @@ const ShadowMatchForm: React.FC<{
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FileUpload
-                label="Object Image *"
-                value={obj.image}
-                onChange={(val) => updateObject(index, val)}
-                accept="image/*"
-                id={`shadow-obj-${index}`}
-              />
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FileUpload
+                  label="Object Image *"
+                  value={obj.image}
+                  onChange={(val) => updateObject(index, 'image', val)}
+                  accept="image/*"
+                  id={`shadow-obj-${index}`}
+                />
+
+                <FileUpload
+                  label="Shadow Image *"
+                  value={content.shadows?.[index]?.image || ''}
+                  onChange={(val) => updateShadow(index, val)}
+                  accept="image/*"
+                  id={`shadow-shadow-${index}`}
+                />
+              </div>
 
               <FileUpload
-                label="Shadow Image *"
-                value={content.shadows?.[index]?.image || ''}
-                onChange={(val) => updateShadow(index, val)}
-                accept="image/*"
-                id={`shadow-shadow-${index}`}
+                label="Object Audio (optional)"
+                value={obj.audio || ''}
+                onChange={(val) => updateObject(index, 'audio', val)}
+                accept="audio/*"
+                id={`shadow-obj-audio-${index}`}
               />
             </div>
           </div>
@@ -773,7 +834,7 @@ const ColorMatchForm: React.FC<{
     setContent({
       ...content,
       colors: [...(content.colors || []), { id: colorId, color: '#000000', name: '' }],
-      objects: [...(content.objects || []), { id: objectId, image: '' }],
+      objects: [...(content.objects || []), { id: objectId, image: '', audio: '' }],
     });
 
     setCorrectAnswer({
@@ -800,9 +861,9 @@ const ColorMatchForm: React.FC<{
     setContent({ ...content, colors: newColors });
   };
 
-  const updateObject = (index: number, value: string) => {
+  const updateObject = (index: number, field: 'image' | 'audio', value: string) => {
     const newObjects = [...content.objects];
-    newObjects[index] = { ...newObjects[index], image: value };
+    newObjects[index] = { ...newObjects[index], [field]: value };
     setContent({ ...content, objects: newObjects });
   };
 
@@ -832,42 +893,52 @@ const ColorMatchForm: React.FC<{
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor={`color-hex-${index}`}>Color *</Label>
-                <div className="flex gap-2">
-                  <input
-                    type="color"
-                    id={`color-hex-${index}`}
-                    value={color.color}
-                    onChange={(e) => updateColor(index, 'color', e.target.value)}
-                    className="w-12 h-10 rounded cursor-pointer"
-                  />
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor={`color-hex-${index}`}>Color *</Label>
+                  <div className="flex gap-2">
+                    <input
+                      type="color"
+                      id={`color-hex-${index}`}
+                      value={color.color}
+                      onChange={(e) => updateColor(index, 'color', e.target.value)}
+                      className="w-12 h-10 rounded cursor-pointer"
+                    />
+                    <Input
+                      value={color.color}
+                      onChange={(e) => updateColor(index, 'color', e.target.value)}
+                      placeholder="#FF0000"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor={`color-name-${index}`}>Color Name *</Label>
                   <Input
-                    value={color.color}
-                    onChange={(e) => updateColor(index, 'color', e.target.value)}
-                    placeholder="#FF0000"
+                    id={`color-name-${index}`}
+                    value={color.name}
+                    onChange={(e) => updateColor(index, 'name', e.target.value)}
+                    placeholder="e.g., red"
+                    required
                   />
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <Label htmlFor={`color-name-${index}`}>Color Name *</Label>
-                <Input
-                  id={`color-name-${index}`}
-                  value={color.name}
-                  onChange={(e) => updateColor(index, 'name', e.target.value)}
-                  placeholder="e.g., red"
-                  required
+                <FileUpload
+                  label="Object Image *"
+                  value={content.objects?.[index]?.image || ''}
+                  onChange={(val) => updateObject(index, 'image', val)}
+                  accept="image/*"
+                  id={`color-obj-${index}`}
                 />
               </div>
 
               <FileUpload
-                label="Object Image *"
-                value={content.objects?.[index]?.image || ''}
-                onChange={(val) => updateObject(index, val)}
-                accept="image/*"
-                id={`color-obj-${index}`}
+                label="Object Audio (optional)"
+                value={content.objects?.[index]?.audio || ''}
+                onChange={(val) => updateObject(index, 'audio', val)}
+                accept="audio/*"
+                id={`color-obj-audio-${index}`}
               />
             </div>
           </div>

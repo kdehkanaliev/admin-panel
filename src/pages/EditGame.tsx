@@ -45,7 +45,7 @@ export const EditGame: React.FC = () => {
 
     try {
       await api.games.update(id, gameData);
-      navigate('/games');
+      navigate('/games/types');
     } catch (err) {
       if (err instanceof ApiError) {
         throw new Error(err.message);
@@ -56,7 +56,7 @@ export const EditGame: React.FC = () => {
   };
 
   const handleCancel = () => {
-    navigate('/games');
+    navigate('/games/types');
   };
 
   if (isLoading) {
@@ -74,7 +74,7 @@ export const EditGame: React.FC = () => {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate('/games')}
+            onClick={() => navigate('/games/types')}
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -94,7 +94,7 @@ export const EditGame: React.FC = () => {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate('/games')}
+            onClick={() => navigate('/games/types')}
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -111,7 +111,7 @@ export const EditGame: React.FC = () => {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => navigate('/games')}
+          onClick={() => navigate('/games/types')}
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
