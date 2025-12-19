@@ -29,7 +29,7 @@ const DIFFICULTIES = [
 ];
 
 interface GameFormProps {
-  initialData?: Game;
+  initialData?: Partial<Game>;
   onSubmit: (data: Partial<Game>) => Promise<void>;
   onCancel: () => void;
   isEditing?: boolean;
