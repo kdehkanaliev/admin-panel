@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ImageCropDialog } from '@/components/ImageCropDialog';
 import { Plus, Trash2, Image as ImageIcon } from 'lucide-react';
 
 export const Avatars: React.FC = () => {
@@ -19,9 +20,10 @@ export const Avatars: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
-    imageFile: null as File | null,
   });
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [originalImage, setOriginalImage] = useState<string | null>(null);
+  const [croppedImage, setCroppedImage] = useState<string | null>(null);
+  const [showCropDialog, setShowCropDialog] = useState(false);
 
   useEffect(() => {
     loadAvatars();
@@ -47,9 +49,9 @@ export const Avatars: React.FC = () => {
   const handleOpenDialog = () => {
     setFormData({
       name: '',
-      imageFile: null,
     });
-    setImagePreview(null);
+    setOriginalImage(null);
+    setCroppedImage(null);
     setIsDialogOpen(true);
   };
 
@@ -57,63 +59,58 @@ export const Avatars: React.FC = () => {
     setIsDialogOpen(false);
     setFormData({
       name: '',
-      imageFile: null,
     });
-    setImagePreview(null);
+    setOriginalImage(null);
+    setCroppedImage(null);
     setError('');
   };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setFormData({ ...formData, imageFile: file });
       const reader = new FileReader();
       reader.onloadend = () => {
-        setImagePreview(reader.result as string);
+        setOriginalImage(reader.result as string);
+        setShowCropDialog(true);
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleCropComplete = (croppedImageData: string) => {
+    setCroppedImage(croppedImageData);
+    setShowCropDialog(false);
+  };
+
+  const handleCropCancel = () => {
+    setShowCropDialog(false);
+    setOriginalImage(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!formData.imageFile) {
-      setError('Please select an image');
+    if (!croppedImage) {
+      setError('Please select and crop an image');
       return;
     }
 
     try {
       setIsSubmitting(true);
-
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        try {
-          const base64Image = reader.result as string;
-          await api.avatars.create({
-            name: formData.name,
-            imageUrl: base64Image,
-          });
-          handleCloseDialog();
-          loadAvatars();
-        } catch (err) {
-          if (err instanceof ApiError) {
-            setError(err.message);
-          } else {
-            setError('Failed to create avatar');
-          }
-        } finally {
-          setIsSubmitting(false);
-        }
-      };
-      reader.readAsDataURL(formData.imageFile);
+      await api.avatars.create({
+        name: formData.name,
+        imageUrl: croppedImage,
+      });
+      handleCloseDialog();
+      loadAvatars();
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError('Failed to create avatar');
       }
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -263,16 +260,31 @@ export const Avatars: React.FC = () => {
                 type="file"
                 accept="image/*"
                 onChange={handleImageChange}
-                required
               />
-              {imagePreview && (
-                <div className="mt-4 flex justify-center">
-                  <div className="w-24 h-24 rounded-full overflow-hidden bg-muted">
-                    <img
-                      src={imagePreview}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                    />
+              {croppedImage && (
+                <div className="mt-4 space-y-2">
+                  <div className="flex justify-center">
+                    <div className="w-32 h-32 rounded-full overflow-hidden bg-muted border-2 border-primary">
+                      <img
+                        src={croppedImage}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (originalImage) {
+                          setShowCropDialog(true);
+                        }
+                      }}
+                    >
+                      Re-crop Image
+                    </Button>
                   </div>
                 </div>
               )}
@@ -281,13 +293,20 @@ export const Avatars: React.FC = () => {
               <Button type="button" variant="outline" onClick={handleCloseDialog} disabled={isSubmitting}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting || !croppedImage}>
                 {isSubmitting ? 'Uploading...' : 'Upload'}
               </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
+
+      <ImageCropDialog
+        open={showCropDialog}
+        onClose={handleCropCancel}
+        imageSrc={originalImage || ''}
+        onCropComplete={handleCropComplete}
+      />
 
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
