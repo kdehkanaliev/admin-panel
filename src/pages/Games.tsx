@@ -113,7 +113,7 @@ export const Games: React.FC = () => {
             }
           </p>
         </div>
-        <Button onClick={() => navigate('/games/create')}>
+        <Button onClick={() => navigate(`/games/create${filters.type ? `?type=${filters.type}` : ''}`)}>
           <Plus className="mr-2 h-4 w-4" />
           Add Game
         </Button>
