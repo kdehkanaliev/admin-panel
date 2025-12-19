@@ -2557,7 +2557,7 @@ const MatchingPairsForm: React.FC<{
         </div>
 
         {/* Card Back Image */}
-        <div className="pt-4 border-t">
+        <div className="pt-4 border-t space-y-4">
           <FileUpload
             label="Card Back Image *"
             value={content.cardBackImage || ''}
@@ -2565,6 +2565,26 @@ const MatchingPairsForm: React.FC<{
             accept="image/*"
             id="card-back-image"
           />
+
+          {content.cardBackImage && (
+            <div className="space-y-2">
+              <Label>Card Back Preview</Label>
+              <div className="rounded-lg border-2 border-dashed border-gray-300 p-4 bg-gray-50">
+                <div className="flex justify-center">
+                  <div className="w-32 h-32 rounded-lg overflow-hidden shadow-md border-2 border-gray-400">
+                    <img
+                      src={content.cardBackImage}
+                      alt="Card back preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-center text-muted-foreground mt-2">
+                  This image will be shown on the back of all cards
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Flip Duration */}
