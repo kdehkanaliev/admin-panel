@@ -125,7 +125,7 @@ export const Games: React.FC = () => {
         </div>
       )}
 
-      <Card>
+      {/* <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Filter className="h-5 w-5" />
@@ -166,11 +166,11 @@ export const Games: React.FC = () => {
             </div>
           </div>
         </CardContent>
-      </Card>
+      </Card> */}
 
       <Card>
         <CardHeader>
-          <CardTitle>All Games</CardTitle>
+          <CardTitle>All "{currentGameType ? currentGameType.label : ''}" Games</CardTitle>
           <CardDescription>
             {games.length} game{games.length !== 1 ? 's' : ''} found
           </CardDescription>

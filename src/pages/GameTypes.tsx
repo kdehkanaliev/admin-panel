@@ -21,13 +21,13 @@ interface GameType {
 }
 
 const gameTypes: GameType[] = [
-  {
-    id: "match_card",
-    label: "Match Card",
-    description: "Match cards with their pairs",
-    icon: <Layers className="h-12 w-12" />,
-    color: "bg-blue-500",
-  },
+  // {
+  //   id: "match_card",
+  //   label: "Match Card",
+  //   description: "Match cards with their pairs",
+  //   icon: <Layers className="h-12 w-12" />,
+  //   color: "bg-blue-500",
+  // },
   {
     id: "odd_one_out",
     label: "Odd One Out",
