@@ -5,9 +5,7 @@ import type { Game } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
-import { Plus, Pencil, Trash2, Filter, ArrowLeft } from 'lucide-react';
+import { Plus, Pencil, Trash2, ArrowLeft } from 'lucide-react';
 
 const GAME_TYPES = [
   { value: 'match_card', label: 'Match Card' },
@@ -21,19 +19,13 @@ const GAME_TYPES = [
   { value: 'matching_pairs', label: 'Matching Pairs' },
 ];
 
-const DIFFICULTIES = [
-  { value: 'easy', label: 'Easy' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'hard', label: 'Hard' },
-];
-
 export const Games: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [games, setGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState({
+  const [filters] = useState({
     type: searchParams.get('type') || '',
     difficulty: '',
   });
