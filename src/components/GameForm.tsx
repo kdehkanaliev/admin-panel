@@ -231,7 +231,7 @@ function getInitialContent(type: Game['type']): any {
     case 'write_letter':
       return { letter: '', example: '' };
     case 'word_builder':
-      return { targetWord: '', image: '', letters: [] };
+      return { words: [] };
     case 'shadow_match':
       return { objects: [], shadows: [] };
     case 'color_match':
@@ -263,7 +263,7 @@ function getInitialCorrectAnswer(type: Game['type']): any {
     case 'write_letter':
       return { tolerance: 0.8 };
     case 'word_builder':
-      return { word: '', order: [] };
+      return { words: [] };
     case 'sort_it':
       return {};
     case 'look_and_find':
@@ -635,75 +635,158 @@ const WriteLetterForm: React.FC<{
 };
 
 // Word Builder Form Component
+const WORD_TYPES = [
+  { value: 'animals', label: 'Animals' },
+  { value: 'fruits', label: 'Fruits' },
+  { value: 'colors', label: 'Colors' },
+  { value: 'objects', label: 'Objects' },
+];
+
 const WordBuilderForm: React.FC<{
   content: any;
   setContent: (c: any) => void;
   correctAnswer: any;
   setCorrectAnswer: (a: any) => void;
 }> = ({ content, setContent, setCorrectAnswer }) => {
-  const handleTargetWordChange = (word: string) => {
-    const upperWord = word.toUpperCase();
-    setContent({ ...content, targetWord: upperWord });
-    setCorrectAnswer({
-      word: upperWord,
-      order: upperWord.split(''),
-    });
+  const words = content.words || [];
+
+  const addWord = () => {
+    const newWord = {
+      id: Date.now(),
+      word: '',
+      type: 'animals',
+      image: '',
+      audio: '',
+      letters: [],
+    };
+    const newWords = [...words, newWord];
+    setContent({ ...content, words: newWords });
+    updateCorrectAnswer(newWords);
   };
 
-  const handleLettersChange = (letters: string) => {
-    const letterArray = letters.toUpperCase().split('').filter(l => l.trim());
-    setContent({ ...content, letters: letterArray });
+  const removeWord = (index: number) => {
+    const newWords = words.filter((_: any, i: number) => i !== index);
+    setContent({ ...content, words: newWords });
+    updateCorrectAnswer(newWords);
+  };
+
+  const updateWord = (index: number, field: string, value: any) => {
+    const newWords = [...words];
+    newWords[index] = { ...newWords[index], [field]: value };
+
+    // Auto-update letters when word changes
+    if (field === 'word') {
+      const upperWord = value.toUpperCase();
+      newWords[index].word = upperWord;
+      newWords[index].letters = upperWord.split('');
+    }
+
+    setContent({ ...content, words: newWords });
+    updateCorrectAnswer(newWords);
+  };
+
+  const updateLetters = (index: number, lettersString: string) => {
+    const letterArray = lettersString.toUpperCase().split('').filter((l: string) => l.trim());
+    updateWord(index, 'letters', letterArray);
+  };
+
+  const updateCorrectAnswer = (wordsList: any[]) => {
+    const correctWords = wordsList.map((w: any) => ({
+      word: w.word,
+      order: w.word.split(''),
+    }));
+    setCorrectAnswer({ words: correctWords });
   };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Word Builder Configuration</CardTitle>
-        <CardDescription>Configure the word building game</CardDescription>
+        <CardDescription>Configure words for the word building game. Players will build words sequentially.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="targetWord">Target Word *</Label>
-            <Input
-              id="targetWord"
-              value={content.targetWord || ''}
-              onChange={(e) => handleTargetWordChange(e.target.value)}
-              placeholder="e.g., CAT"
-              required
-            />
-          </div>
+      <CardContent className="space-y-6">
+        {words.map((word: any, index: number) => (
+          <Card key={word.id} className="border-2">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg">Word #{index + 1}</CardTitle>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => removeWord(index)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor={`word-${word.id}`}>Word *</Label>
+                  <Input
+                    id={`word-${word.id}`}
+                    value={word.word || ''}
+                    onChange={(e) => updateWord(index, 'word', e.target.value)}
+                    placeholder="e.g., CAT"
+                    required
+                  />
+                </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="letters">Available Letters *</Label>
-            <Input
-              id="letters"
-              value={(content.letters || []).join('')}
-              onChange={(e) => handleLettersChange(e.target.value)}
-              placeholder="e.g., CATDOG (include distractors)"
-              required
-            />
-            <p className="text-xs text-muted-foreground">Include extra letters as distractors</p>
-          </div>
-        </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`type-${word.id}`}>Category/Type *</Label>
+                  <Select
+                    id={`type-${word.id}`}
+                    value={word.type || 'animals'}
+                    onChange={(e) => updateWord(index, 'type', e.target.value)}
+                    required
+                  >
+                    {WORD_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FileUpload
-            label="Target Word Image *"
-            value={content.image || ''}
-            onChange={(val) => setContent({ ...content, image: val })}
-            accept="image/*"
-            id="word-image"
-          />
+              <div className="space-y-2">
+                <Label htmlFor={`letters-${word.id}`}>Available Letters *</Label>
+                <Input
+                  id={`letters-${word.id}`}
+                  value={(word.letters || []).join('')}
+                  onChange={(e) => updateLetters(index, e.target.value)}
+                  placeholder="e.g., CATDOG (include distractors)"
+                  required
+                />
+                <p className="text-xs text-muted-foreground">Include extra letters as distractors</p>
+              </div>
 
-          <FileUpload
-            label="Word Audio (optional)"
-            value={content.audio || ''}
-            onChange={(val) => setContent({ ...content, audio: val })}
-            accept="audio/*"
-            id="word-audio"
-          />
-        </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FileUpload
+                  label="Word Image *"
+                  value={word.image || ''}
+                  onChange={(val) => updateWord(index, 'image', val)}
+                  accept="image/*"
+                  id={`word-image-${word.id}`}
+                />
+
+                <FileUpload
+                  label="Word Audio (optional)"
+                  value={word.audio || ''}
+                  onChange={(val) => updateWord(index, 'audio', val)}
+                  accept="audio/*"
+                  id={`word-audio-${word.id}`}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+
+        <Button type="button" onClick={addWord} className="w-full">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Word
+        </Button>
       </CardContent>
     </Card>
   );
