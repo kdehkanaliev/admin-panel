@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FileUpload } from '@/components/FileUpload';
-import { Plus, Trash2, Play, Pause, Volume2, GripVertical } from 'lucide-react';
+import { Plus, Trash2, Play, Pause, Volume2, GripVertical, ChevronDown, ChevronUp } from 'lucide-react';
 import type { Game } from '@/lib/api';
 import { normalizeBase64DataUrl } from '@/utils/fileUpload';
 
@@ -2818,7 +2818,9 @@ const SquaresForm: React.FC<{
   const [selectedWord, setSelectedWord] = React.useState<number | null>(null);
   const [selectedPath, setSelectedPath] = React.useState<[number, number][]>([]);
   const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
+  const [collapsedWords, setCollapsedWords] = React.useState<Set<number>>(new Set());
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const gridRef = React.useRef<HTMLDivElement>(null);
 
   const gridSize = content.gridSize || { rows: 4, cols: 4 };
   const grid: string[][] = content.grid || Array(gridSize.rows).fill(null).map(() => Array(gridSize.cols).fill(''));
@@ -2943,6 +2945,22 @@ const SquaresForm: React.FC<{
     });
   };
 
+  // Toggle word collapse
+  const toggleWordCollapse = (wordId: number) => {
+    const newCollapsed = new Set(collapsedWords);
+    if (newCollapsed.has(wordId)) {
+      newCollapsed.delete(wordId);
+    } else {
+      newCollapsed.add(wordId);
+    }
+    setCollapsedWords(newCollapsed);
+  };
+
+  // Scroll to grid
+  const scrollToGrid = () => {
+    gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   // Handle file upload
   const handleFileUpload = (wordId: number, field: 'image' | 'audio', base64: string) => {
     updateWord(wordId, field, base64);
@@ -3035,7 +3053,7 @@ const SquaresForm: React.FC<{
         </div>
 
         {/* Grid Display and Edit */}
-        <div className="space-y-2 border-t pt-4">
+        <div ref={gridRef} className="space-y-2 border-t pt-4">
           <div className="flex items-center justify-between">
             <label className="text-sm font-medium">Grid ({gridSize.rows}x{gridSize.cols})</label>
             <div className="text-xs text-gray-500 space-x-4">
@@ -3152,20 +3170,46 @@ const SquaresForm: React.FC<{
             {words.map((word, index) => {
               const wordPath = getWordPath(word.id);
               const hasPath = wordPath.length > 0;
+              const isCollapsed = collapsedWords.has(word.id);
 
               return (
-                <div key={word.id} className="p-4 border rounded space-y-3">
-                  <div className="flex justify-between items-start">
-                    <span className="text-sm font-medium">Word {index + 1}</span>
+                <div key={word.id} className="border rounded">
+                  {/* Word Header */}
+                  <div className="flex justify-between items-center p-4 bg-gray-50 cursor-pointer hover:bg-gray-100" onClick={() => toggleWordCollapse(word.id)}>
+                    <div className="flex items-center gap-3">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="p-0 h-auto hover:bg-transparent"
+                      >
+                        {isCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                      </Button>
+                      <div>
+                        <span className="text-sm font-medium">Word {index + 1}: {word.text || '(empty)'}</span>
+                        {hasPath && (
+                          <span className="text-xs text-green-600 ml-2">
+                            ✓ Path ({wordPath.length} cells)
+                          </span>
+                        )}
+                      </div>
+                    </div>
                     <Button
                       type="button"
-                      onClick={() => removeWord(word.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeWord(word.id);
+                      }}
                       variant="outline"
                       size="sm"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
+
+                  {/* Word Content */}
+                  {!isCollapsed && (
+                    <div className="p-4 space-y-3">
 
                   {/* Word Text */}
                   <div>
@@ -3228,6 +3272,7 @@ const SquaresForm: React.FC<{
                       onClick={() => {
                         setSelectedWord(word.id);
                         setSelectedPath(wordPath);
+                        scrollToGrid();
                       }}
                       variant={hasPath ? "outline" : "default"}
                       size="sm"
@@ -3241,6 +3286,8 @@ const SquaresForm: React.FC<{
                       </span>
                     )}
                   </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -3250,13 +3297,18 @@ const SquaresForm: React.FC<{
         {/* Hint Color */}
         <div className="space-y-2 border-t pt-4">
           <label className="text-sm font-medium">Hint Color</label>
-          <input
-            type="color"
-            value={hintColor}
-            onChange={(e) => setContent({ ...content, hintColor: e.target.value })}
-            className="w-20 h-10 border rounded cursor-pointer"
-          />
-          <div className="text-xs text-gray-500">Color used for hints in the game</div>
+          
+          <div className="flex items-center gap-4">
+            <input
+              type="color"
+              value={hintColor}
+              onChange={(e) => setContent({ ...content, hintColor: e.target.value })}
+              className="w-12 h-10 border rounded cursor-pointer p-1"
+            />
+            <div className="text-xs text-gray-500">
+              Color used for hints in the game
+            </div>
+          </div>
         </div>
 
         {/* Status Summary */}
