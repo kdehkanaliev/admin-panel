@@ -27,11 +27,13 @@ export const EditCourse: React.FC = () => {
     introduction_text: '',
     isActive: true,
     thumbnail: '', // Existing URL
+    title_text_image: '', // Existing URL
     introduction_video: '', // Existing URL
   });
 
   // File states (only set if user uploads new files)
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [titleTextImageFile, setTitleTextImageFile] = useState<File | null>(null);
   const [introVideoFile, setIntroVideoFile] = useState<File | null>(null);
 
   const [courseVideos, setCourseVideos] = useState<CourseVideo[]>([]);
@@ -74,6 +76,7 @@ export const EditCourse: React.FC = () => {
         level: course.level,
         difficulty: course.difficulty,
         thumbnail: course.thumbnail,
+        title_text_image: course.title_text_image || '',
         duration: course.duration,
         introduction_video: course.introduction_video,
         introduction_text: course.introduction_text || '',
@@ -114,6 +117,19 @@ export const EditCourse: React.FC = () => {
     }
 
     setThumbnailFile(file);
+    setError('');
+  };
+
+  const handleTitleTextImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file');
+      return;
+    }
+
+    setTitleTextImageFile(file);
     setError('');
   };
 
@@ -296,6 +312,9 @@ export const EditCourse: React.FC = () => {
       if (thumbnailFile) {
         formDataToSend.append('thumbnail', thumbnailFile);
       }
+      if (titleTextImageFile) {
+        formDataToSend.append('title_text_image', titleTextImageFile);
+      }
       if (introVideoFile) {
         formDataToSend.append('introduction_video', introVideoFile);
       }
@@ -472,24 +491,62 @@ export const EditCourse: React.FC = () => {
 
             <div className="space-y-2">
               <Label htmlFor="thumbnail">Thumbnail Image</Label>
-              {formData.thumbnail && (
+              {thumbnailFile ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-green-600">New file selected: {thumbnailFile.name}</p>
+                  <img
+                    src={URL.createObjectURL(thumbnailFile)}
+                    alt="New thumbnail preview"
+                    className="w-32 h-32 object-cover rounded-lg border"
+                  />
+                </div>
+              ) : formData.thumbnail ? (
                 <div className="mb-2">
+                  <p className="text-sm text-muted-foreground">Current thumbnail</p>
                   <img
                     src={formData.thumbnail}
                     alt="Current thumbnail"
-                    className="w-32 h-32 object-cover rounded-lg"
+                    className="w-32 h-32 object-cover rounded-lg border"
                   />
                 </div>
-              )}
+              ) : null}
               <Input
                 id="thumbnail"
                 type="file"
                 accept="image/*"
                 onChange={handleThumbnailUpload}
               />
-              {thumbnailFile && (
-                <p className="text-sm text-muted-foreground">New file selected: {thumbnailFile.name}</p>
-              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="title_text_image">Title Text Image</Label>
+              {titleTextImageFile ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-green-600">New file selected: {titleTextImageFile.name}</p>
+                  <img
+                    src={URL.createObjectURL(titleTextImageFile)}
+                    alt="New title text image preview"
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
+              ) : formData.title_text_image ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Current: {formData.title_text_image.split('/').pop()}
+                  </p>
+                  <img
+                    src={formData.title_text_image}
+                    alt="Current title text image"
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
+              ) : null}
+              <Input
+                id="title_text_image"
+                type="file"
+                accept="image/*"
+                onChange={handleTitleTextImageUpload}
+              />
             </div>
 
             <div className="space-y-2">

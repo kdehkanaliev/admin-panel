@@ -28,6 +28,7 @@ export const CreateCourse: React.FC = () => {
 
   // File states
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [titleTextImageFile, setTitleTextImageFile] = useState<File | null>(null);
   const [introVideoFile, setIntroVideoFile] = useState<File | null>(null);
 
   const [courseVideos, setCourseVideos] = useState<CourseVideo[]>([]);
@@ -51,6 +52,19 @@ export const CreateCourse: React.FC = () => {
     }
 
     setThumbnailFile(file);
+    setError('');
+  };
+
+  const handleTitleTextImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file');
+      return;
+    }
+
+    setTitleTextImageFile(file);
     setError('');
   };
 
@@ -171,6 +185,9 @@ export const CreateCourse: React.FC = () => {
 
       // Add files
       formDataToSend.append('thumbnail', thumbnailFile);
+      if (titleTextImageFile) {
+        formDataToSend.append('title_text_image', titleTextImageFile);
+      }
       formDataToSend.append('introduction_video', introVideoFile);
 
       // Add course video files
@@ -297,7 +314,34 @@ export const CreateCourse: React.FC = () => {
                 onChange={handleThumbnailUpload}
               />
               {thumbnailFile && (
-                <p className="text-sm text-muted-foreground">Selected: {thumbnailFile.name}</p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">Selected: {thumbnailFile.name}</p>
+                  <img
+                    src={URL.createObjectURL(thumbnailFile)}
+                    alt="Thumbnail preview"
+                    className="w-32 h-32 object-cover rounded-lg border"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="title_text_image">Title Text Image</Label>
+              <Input
+                id="title_text_image"
+                type="file"
+                accept="image/*"
+                onChange={handleTitleTextImageUpload}
+              />
+              {titleTextImageFile && (
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">Selected: {titleTextImageFile.name}</p>
+                  <img
+                    src={URL.createObjectURL(titleTextImageFile)}
+                    alt="Title text image preview"
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
               )}
             </div>
           </CardContent>
