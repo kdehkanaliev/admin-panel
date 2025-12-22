@@ -140,6 +140,7 @@ export interface Course {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  title_text_image: string;
 }
 
 // Avatar Types
