@@ -17,6 +17,7 @@ const GAME_TYPES = [
   { value: 'sort_it', label: 'Sort It' },
   { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
+  { value: 'squares', label: 'Vocabulary Squares' },
 ];
 
 export const Games: React.FC = () => {

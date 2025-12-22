@@ -8,7 +8,8 @@ import {
   Palette,
   ArrowDownUp,
   Grid3x3,
-  Sparkles
+  Sparkles,
+  Grid2x2
 } from "lucide-react";
 
 interface GameType {
@@ -82,6 +83,13 @@ const gameTypes: GameType[] = [
     description: "Memory game - find matching pairs",
     icon: <Sparkles className="h-12 w-12" />,
     color: "bg-rose-500",
+  },
+  {
+    id: "squares",
+    label: "Vocabulary Squares",
+    description: "Find hidden words in the grid",
+    icon: <Grid2x2 className="h-12 w-12" />,
+    color: "bg-cyan-500",
   },
 ];
 

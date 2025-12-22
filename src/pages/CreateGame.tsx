@@ -23,7 +23,8 @@ export const CreateGame: React.FC = () => {
     'color_match',
     'sort_it',
     'look_and_find',
-    'matching_pairs'
+    'matching_pairs',
+    'squares'
   ];
 
   // Create initial data with type if valid

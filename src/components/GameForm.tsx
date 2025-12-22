@@ -20,6 +20,7 @@ const GAME_TYPES = [
   { value: 'sort_it', label: 'Sort It' },
   { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
+  { value: 'squares', label: 'Vocabulary Squares' },
 ];
 
 const DIFFICULTIES = [
@@ -247,6 +248,13 @@ function getInitialContent(type: Game['type']): any {
         cardBackImage: '',
         flipDuration: 2000,
       };
+    case 'squares':
+      return {
+        gridSize: { rows: 4, cols: 4 },
+        grid: Array(4).fill(null).map(() => Array(4).fill('')),
+        words: [],
+        hintColor: '#FF5733',
+      };
     default:
       return {};
   }
@@ -270,6 +278,8 @@ function getInitialCorrectAnswer(type: Game['type']): any {
       return { answers: [] };
     case 'matching_pairs':
       return { pairs: [] };
+    case 'squares':
+      return { wordLocations: [] };
     default:
       return {};
   }
@@ -303,6 +313,8 @@ function renderTypeSpecificForm(
       return <GroupMatchForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} feedback={feedback} setFeedback={setFeedback} />;
     case 'matching_pairs':
       return <MatchingPairsForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
+    case 'squares':
+      return <SquaresForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     default:
       return <div>Unknown game type</div>;
   }
@@ -2715,7 +2727,7 @@ const MatchingPairsForm: React.FC<{
                 >
                   {/* Card Preview */}
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded overflow-hidden flex-shrink-0 border">
+                    <div className="w-12 h-12 rounded overflow-hidden shrink-0 border">
                       <img
                         src={card.image}
                         alt={card.name || `Card ${index + 1}`}
@@ -2791,6 +2803,476 @@ const MatchingPairsForm: React.FC<{
             </div>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+};
+
+// Squares Form Component
+const SquaresForm: React.FC<{
+  content: any;
+  setContent: (c: any) => void;
+  correctAnswer: any;
+  setCorrectAnswer: (a: any) => void;
+}> = ({ content, setContent, correctAnswer, setCorrectAnswer }) => {
+  const [selectedWord, setSelectedWord] = React.useState<number | null>(null);
+  const [selectedPath, setSelectedPath] = React.useState<[number, number][]>([]);
+  const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+
+  const gridSize = content.gridSize || { rows: 4, cols: 4 };
+  const grid: string[][] = content.grid || Array(gridSize.rows).fill(null).map(() => Array(gridSize.cols).fill(''));
+  const words: { id: number; text: string; image: string; audio?: string }[] = content.words || [];
+  const hintColor = content.hintColor || '#FF5733';
+  const wordLocations: { wordId: number; path: [number, number][] }[] = correctAnswer.wordLocations || [];
+
+  // Handle grid size change
+  const handleGridSizeChange = (dimension: 'rows' | 'cols', value: number) => {
+    const newSize = { ...gridSize, [dimension]: value };
+    const newGrid = Array(newSize.rows).fill(null).map((_, i) =>
+      Array(newSize.cols).fill(null).map((_, j) =>
+        (i < grid.length && j < grid[0]?.length) ? grid[i][j] : ''
+      )
+    );
+    setContent({ ...content, gridSize: newSize, grid: newGrid });
+  };
+
+  const [editingCell, setEditingCell] = React.useState<[number, number] | null>(null);
+  const [editValue, setEditValue] = React.useState('');
+  const editInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Handle grid cell change
+  const handleCellChange = (row: number, col: number, value: string) => {
+    const newGrid = grid.map((r, i) =>
+      r.map((c, j) => (i === row && j === col) ? value.toUpperCase().slice(0, 1) : c)
+    );
+    setContent({ ...content, grid: newGrid });
+  };
+
+  // Handle cell click
+  const handleCellClick = (row: number, col: number) => {
+    if (selectedWord !== null) {
+      // Path selection mode
+      const cellIndex = selectedPath.findIndex(([r, c]) => r === row && c === col);
+
+      if (cellIndex !== -1) {
+        // Remove cell and all cells after it
+        setSelectedPath(selectedPath.slice(0, cellIndex));
+      } else {
+        // Add cell to path
+        setSelectedPath([...selectedPath, [row, col]]);
+      }
+    } else {
+      // Edit mode - open inline editor
+      setEditingCell([row, col]);
+      setEditValue(grid[row][col]);
+      setTimeout(() => editInputRef.current?.focus(), 0);
+    }
+  };
+
+  // Save cell edit
+  const saveCellEdit = () => {
+    if (editingCell) {
+      handleCellChange(editingCell[0], editingCell[1], editValue);
+      setEditingCell(null);
+      setEditValue('');
+    }
+  };
+
+  // Handle edit input key press
+  const handleEditKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      saveCellEdit();
+    } else if (e.key === 'Escape') {
+      setEditingCell(null);
+      setEditValue('');
+    }
+  };
+
+  // Save current path
+  const savePath = () => {
+    if (selectedWord === null || selectedPath.length === 0) return;
+
+    const existingIndex = wordLocations.findIndex(wl => wl.wordId === selectedWord);
+    const newWordLocation = { wordId: selectedWord, path: selectedPath };
+
+    let newWordLocations;
+    if (existingIndex !== -1) {
+      newWordLocations = wordLocations.map((wl, i) => i === existingIndex ? newWordLocation : wl);
+    } else {
+      newWordLocations = [...wordLocations, newWordLocation];
+    }
+
+    setCorrectAnswer({ ...correctAnswer, wordLocations: newWordLocations });
+    setSelectedWord(null);
+    setSelectedPath([]);
+  };
+
+  // Cancel path selection
+  const cancelPath = () => {
+    setSelectedWord(null);
+    setSelectedPath([]);
+  };
+
+  // Add word
+  const addWord = () => {
+    const newWord = {
+      id: Date.now(),
+      text: '',
+      image: '',
+      audio: '',
+    };
+    setContent({ ...content, words: [...words, newWord] });
+  };
+
+  // Remove word
+  const removeWord = (id: number) => {
+    setContent({ ...content, words: words.filter(w => w.id !== id) });
+    // Also remove from word locations
+    setCorrectAnswer({
+      ...correctAnswer,
+      wordLocations: wordLocations.filter(wl => wl.wordId !== id)
+    });
+  };
+
+  // Update word
+  const updateWord = (id: number, field: string, value: any) => {
+    setContent({
+      ...content,
+      words: words.map(w => w.id === id ? { ...w, [field]: value } : w)
+    });
+  };
+
+  // Handle file upload
+  const handleFileUpload = (wordId: number, field: 'image' | 'audio', base64: string) => {
+    updateWord(wordId, field, base64);
+  };
+
+  // Play/pause audio
+  const toggleAudio = (wordId: number, audioUrl: string) => {
+    if (playingAudioId === wordId) {
+      audioRef.current?.pause();
+      setPlayingAudioId(null);
+    } else {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      const audio = new Audio(audioUrl);
+      audioRef.current = audio;
+      audio.play();
+      setPlayingAudioId(wordId);
+      audio.onended = () => setPlayingAudioId(null);
+    }
+  };
+
+  // Get path for a word
+  const getWordPath = (wordId: number): [number, number][] => {
+    return wordLocations.find(wl => wl.wordId === wordId)?.path || [];
+  };
+
+  // Check if cell is in selected path
+  const isInPath = (row: number, col: number): boolean => {
+    return selectedPath.some(([r, c]) => r === row && c === col);
+  };
+
+  // Check if cell is in any saved path
+  const isInSavedPath = (row: number, col: number): number => {
+    for (let i = 0; i < wordLocations.length; i++) {
+      if (wordLocations[i].path.some(([r, c]) => r === row && c === col)) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  const pairColors = [
+    '#ef4444', // red
+    '#f97316', // orange
+    '#eab308', // yellow
+    '#22c55e', // green
+    '#06b6d4', // cyan
+    '#3b82f6', // blue
+    '#8b5cf6', // violet
+    '#ec4899', // pink
+  ];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Vocabulary Squares Configuration</CardTitle>
+        <CardDescription>
+          Configure the grid, add words, and mark their positions in the grid
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Grid Size Configuration */}
+        <div className="space-y-2 border-t pt-4">
+          <label className="text-sm font-medium">Grid Size</label>
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <label className="text-xs text-gray-500">Rows</label>
+              <input
+                type="number"
+                min="3"
+                max="10"
+                value={gridSize.rows}
+                onChange={(e) => handleGridSizeChange('rows', parseInt(e.target.value) || 4)}
+                className="w-full px-3 py-2 border rounded"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="text-xs text-gray-500">Columns</label>
+              <input
+                type="number"
+                min="3"
+                max="10"
+                value={gridSize.cols}
+                onChange={(e) => handleGridSizeChange('cols', parseInt(e.target.value) || 4)}
+                className="w-full px-3 py-2 border rounded"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Grid Display and Edit */}
+        <div className="space-y-2 border-t pt-4">
+          <div className="flex items-center justify-between">
+            <label className="text-sm font-medium">Grid ({gridSize.rows}x{gridSize.cols})</label>
+            <div className="text-xs text-gray-500 space-x-4">
+              <span>Letters: {grid.flat().filter(c => c !== '').length}/{gridSize.rows * gridSize.cols}</span>
+              <span>Words: {words.length}</span>
+              <span className={wordLocations.length === words.length && words.length > 0 ? 'text-green-600 font-medium' : 'text-orange-600'}>
+                Paths: {wordLocations.length}/{words.length}
+              </span>
+            </div>
+          </div>
+
+          {/* Instructions */}
+          <div className="text-sm text-muted-foreground space-y-1">
+            {selectedWord === null ? (
+              <>
+                <p>• Click empty cells to add letters</p>
+                <p>• Fill the grid with letters to hide words</p>
+                <p>• Click "Mark Path" on a word to define its location in the grid</p>
+              </>
+            ) : (
+              <>
+                <p>• Click cells in order to mark the word path</p>
+                <p>• Click a selected cell to remove it and all cells after it</p>
+                <p>• Click "Save Path" when done or "Cancel" to abort</p>
+              </>
+            )}
+          </div>
+          <div
+            className="inline-grid gap-2 p-4 bg-gray-50 rounded"
+            style={{
+              gridTemplateColumns: `repeat(${gridSize.cols}, minmax(0, 1fr))`,
+            }}
+          >
+            {grid.map((row, i) => (
+              row.map((cell, j) => {
+                const inPath = isInPath(i, j);
+                const savedPathIndex = isInSavedPath(i, j);
+                const pathColor = savedPathIndex !== -1 ? pairColors[savedPathIndex % pairColors.length] : '';
+                const isEditing = editingCell && editingCell[0] === i && editingCell[1] === j;
+
+                return (
+                  <div
+                    key={`${i}-${j}`}
+                    onClick={() => !isEditing && handleCellClick(i, j)}
+                    className={`
+                      relative w-12 h-12 text-center text-lg font-bold rounded uppercase
+                      flex items-center justify-center cursor-pointer
+                      transition-all duration-200
+                      ${inPath ? 'bg-blue-100 border-4 border-blue-500' : 'bg-gray-50'}
+                      ${savedPathIndex !== -1 && !inPath ? 'bg-gray-100 border-4' : 'border-2'}
+                      ${!inPath && savedPathIndex === -1 && !isEditing ? 'hover:bg-gray-100' : ''}
+                      ${!inPath && savedPathIndex === -1 && !isEditing ? 'border-dashed border-gray-300' : ''}
+                    `}
+                    style={savedPathIndex !== -1 && !inPath ? { borderColor: pathColor } : undefined}
+                  >
+                    {isEditing ? (
+                      <input
+                        ref={editInputRef}
+                        type="text"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value.toUpperCase().slice(0, 1))}
+                        onBlur={saveCellEdit}
+                        onKeyDown={handleEditKeyPress}
+                        className="w-full h-full text-center text-lg font-bold bg-transparent border-none outline-none uppercase"
+                        maxLength={1}
+                        autoFocus
+                      />
+                    ) : (
+                      cell || (selectedWord === null && <Plus className="h-6 w-6 text-gray-400" />)
+                    )}
+                    {inPath && (
+                      <div className="absolute bottom-0 right-0 w-4 h-4 bg-blue-500 text-white text-xs flex items-center justify-center font-bold rounded-tl">
+                        {selectedPath.findIndex(([r, c]) => r === i && c === j) + 1}
+                      </div>
+                    )}
+                    {savedPathIndex !== -1 && !inPath && (
+                      <div
+                        className="absolute bottom-0 left-0 w-4 h-4 text-white text-xs flex items-center justify-center font-bold rounded-tr"
+                        style={{ backgroundColor: pathColor }}
+                      >
+                        {savedPathIndex + 1}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ))}
+          </div>
+          {selectedWord !== null && (
+            <div className="flex gap-2 mt-2">
+              <Button type="button" onClick={savePath} size="sm">
+                Save Path
+              </Button>
+              <Button type="button" onClick={cancelPath} variant="outline" size="sm">
+                Cancel
+              </Button>
+              <span className="text-sm text-gray-500 ml-2">
+                Selected cells: {selectedPath.length}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Words Configuration */}
+        <div className="space-y-2 border-t pt-4">
+          <div className="flex justify-between items-center">
+            <label className="text-sm font-medium">Words ({words.length})</label>
+            <Button type="button" onClick={addWord} size="sm">
+              <Plus className="h-4 w-4 mr-1" /> Add Word
+            </Button>
+          </div>
+
+          <div className="space-y-4">
+            {words.map((word, index) => {
+              const wordPath = getWordPath(word.id);
+              const hasPath = wordPath.length > 0;
+
+              return (
+                <div key={word.id} className="p-4 border rounded space-y-3">
+                  <div className="flex justify-between items-start">
+                    <span className="text-sm font-medium">Word {index + 1}</span>
+                    <Button
+                      type="button"
+                      onClick={() => removeWord(word.id)}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  {/* Word Text */}
+                  <div>
+                    <label className="text-xs text-gray-500">Word Text</label>
+                    <input
+                      type="text"
+                      value={word.text}
+                      onChange={(e) => updateWord(word.id, 'text', e.target.value.toUpperCase())}
+                      placeholder="Enter word (e.g., APPLE)"
+                      className="w-full px-3 py-2 border rounded uppercase"
+                    />
+                  </div>
+
+                  {/* Image Upload */}
+                  <div>
+                    <label className="text-xs text-gray-500">Image</label>
+                    <FileUpload
+                      value={word.image}
+                      onChange={(file) => handleFileUpload(word.id, 'image', file)}
+                      accept="image/*"
+                      label="Upload Image"
+                    />
+                    {word.image && (
+                      <div className="mt-2">
+                        <img
+                          src={word.image}
+                          alt={word.text}
+                          className="w-24 h-24 object-cover rounded border"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Audio Upload */}
+                  <div>
+                    <label className="text-xs text-gray-500">Audio (Optional)</label>
+                    <FileUpload
+                      value={word.audio || ''}
+                      onChange={(file) => handleFileUpload(word.id, 'audio', file)}
+                      accept="audio/*"
+                      label="Upload Audio"
+                    />
+                    {word.audio && (
+                      <Button
+                        type="button"
+                        onClick={() => toggleAudio(word.id, word.audio!)}
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                      >
+                        {playingAudioId === word.id ? 'Pause' : 'Play'} Audio
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Mark Path Button */}
+                  <div className="flex gap-2 items-center">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setSelectedWord(word.id);
+                        setSelectedPath(wordPath);
+                      }}
+                      variant={hasPath ? "outline" : "default"}
+                      size="sm"
+                      disabled={selectedWord !== null && selectedWord !== word.id}
+                    >
+                      {hasPath ? 'Edit Path' : 'Mark Path'}
+                    </Button>
+                    {hasPath && (
+                      <span className="text-xs text-green-600">
+                        Path defined ({wordPath.length} cells)
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Hint Color */}
+        <div className="space-y-2 border-t pt-4">
+          <label className="text-sm font-medium">Hint Color</label>
+          <input
+            type="color"
+            value={hintColor}
+            onChange={(e) => setContent({ ...content, hintColor: e.target.value })}
+            className="w-20 h-10 border rounded cursor-pointer"
+          />
+          <div className="text-xs text-gray-500">Color used for hints in the game</div>
+        </div>
+
+        {/* Status Summary */}
+        <div className="space-y-2 border-t pt-4 bg-gray-50 p-4 rounded">
+          <div className="text-sm font-medium">Configuration Status</div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div>Grid Size: {gridSize.rows}x{gridSize.cols}</div>
+            <div>Total Words: {words.length}</div>
+            <div>Words with Paths: {wordLocations.length}</div>
+            <div className={wordLocations.length === words.length && words.length > 0 ? 'text-green-600' : 'text-orange-600'}>
+              {wordLocations.length === words.length && words.length > 0
+                ? 'All words configured'
+                : 'Some words need paths'}
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
