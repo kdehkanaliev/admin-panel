@@ -2993,14 +2993,22 @@ const SquaresForm: React.FC<{
     return selectedPath.some(([r, c]) => r === row && c === col);
   };
 
-  // Check if cell is in any saved path
-  const isInSavedPath = (row: number, col: number): number => {
+  // Check if cell is in any saved path - returns array of all word indices
+  const isInSavedPath = (row: number, col: number): number[] => {
+    const indices: number[] = [];
     for (let i = 0; i < wordLocations.length; i++) {
       if (wordLocations[i].path.some(([r, c]) => r === row && c === col)) {
-        return i;
+        indices.push(i);
       }
     }
-    return -1;
+    return indices;
+  };
+
+  // Get position of cell in a specific word's path (0-indexed)
+  const getCellPositionInWord = (row: number, col: number, wordIndex: number): number => {
+    if (wordIndex >= wordLocations.length) return -1;
+    const path = wordLocations[wordIndex].path;
+    return path.findIndex(([r, c]) => r === row && c === col);
   };
 
   const pairColors = [
@@ -3090,9 +3098,18 @@ const SquaresForm: React.FC<{
             {grid.map((row, i) => (
               row.map((cell, j) => {
                 const inPath = isInPath(i, j);
-                const savedPathIndex = isInSavedPath(i, j);
-                const pathColor = savedPathIndex !== -1 ? pairColors[savedPathIndex % pairColors.length] : '';
+                const savedPathIndices = isInSavedPath(i, j);
+                const hasSavedPaths = savedPathIndices.length > 0;
                 const isEditing = editingCell && editingCell[0] === i && editingCell[1] === j;
+
+                // Get tooltip text showing all words using this cell
+                const tooltipText = savedPathIndices.length > 0
+                  ? savedPathIndices.map(idx => {
+                      const word = words.find(w => w.id === wordLocations[idx].wordId);
+                      const position = getCellPositionInWord(i, j, idx);
+                      return `${word?.text || 'Word'} (pos ${position + 1})`;
+                    }).join(', ')
+                  : '';
 
                 return (
                   <div
@@ -3103,11 +3120,23 @@ const SquaresForm: React.FC<{
                       flex items-center justify-center cursor-pointer
                       transition-all duration-200
                       ${inPath ? 'bg-blue-100 border-4 border-blue-500' : 'bg-gray-50'}
-                      ${savedPathIndex !== -1 && !inPath ? 'bg-gray-100 border-4' : 'border-2'}
-                      ${!inPath && savedPathIndex === -1 && !isEditing ? 'hover:bg-gray-100' : ''}
-                      ${!inPath && savedPathIndex === -1 && !isEditing ? 'border-dashed border-gray-300' : ''}
+                      ${hasSavedPaths && !inPath ? 'bg-gray-100 border-4' : 'border-2'}
+                      ${!inPath && !hasSavedPaths && !isEditing ? 'hover:bg-gray-100' : ''}
+                      ${!inPath && !hasSavedPaths && !isEditing ? 'border-dashed border-gray-300' : ''}
                     `}
-                    style={savedPathIndex !== -1 && !inPath ? { borderColor: pathColor } : undefined}
+                    style={hasSavedPaths && !inPath && savedPathIndices.length === 1
+                      ? { borderColor: pairColors[savedPathIndices[0] % pairColors.length] }
+                      : hasSavedPaths && !inPath && savedPathIndices.length > 1
+                      ? {
+                          borderWidth: '4px',
+                          borderStyle: 'solid',
+                          borderImage: `linear-gradient(135deg, ${savedPathIndices.map((idx, i) =>
+                            `${pairColors[idx % pairColors.length]} ${i * (100 / savedPathIndices.length)}%, ${pairColors[idx % pairColors.length]} ${(i + 1) * (100 / savedPathIndices.length)}%`
+                          ).join(', ')}) 1`
+                        }
+                      : undefined
+                    }
+                    title={tooltipText}
                   >
                     {isEditing ? (
                       <input
@@ -3129,12 +3158,30 @@ const SquaresForm: React.FC<{
                         {selectedPath.findIndex(([r, c]) => r === i && c === j) + 1}
                       </div>
                     )}
-                    {savedPathIndex !== -1 && !inPath && (
-                      <div
-                        className="absolute bottom-0 left-0 w-4 h-4 text-white text-xs flex items-center justify-center font-bold rounded-tr"
-                        style={{ backgroundColor: pathColor }}
-                      >
-                        {savedPathIndex + 1}
+                    {/* Show multiple colored indicators when cell is used by multiple words */}
+                    {hasSavedPaths && !inPath && (
+                      <div className="absolute bottom-0 left-0 flex gap-0.5">
+                        {savedPathIndices.slice(0, 4).map((idx, badgeIndex) => {
+                          const position = getCellPositionInWord(i, j, idx);
+                          return (
+                            <div
+                              key={idx}
+                              className="w-3 h-3 text-white text-[8px] flex items-center justify-center font-bold"
+                              style={{
+                                backgroundColor: pairColors[idx % pairColors.length],
+                                borderRadius: badgeIndex === 0 ? '0 2px 0 0' : '2px'
+                              }}
+                              title={tooltipText}
+                            >
+                              {position + 1}
+                            </div>
+                          );
+                        })}
+                        {savedPathIndices.length > 4 && (
+                          <div className="w-3 h-3 bg-gray-600 text-white text-[6px] flex items-center justify-center font-bold rounded-tr">
+                            +{savedPathIndices.length - 4}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
