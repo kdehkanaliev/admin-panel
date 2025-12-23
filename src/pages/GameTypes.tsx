@@ -9,7 +9,8 @@ import {
   ArrowDownUp,
   Grid3x3,
   Sparkles,
-  Grid2x2
+  Grid2x2,
+  CheckCircle2
 } from "lucide-react";
 
 interface GameType {
@@ -90,6 +91,13 @@ const gameTypes: GameType[] = [
     description: "Find hidden words in the grid",
     icon: <Grid2x2 className="h-12 w-12" />,
     color: "bg-cyan-500",
+  },
+  {
+    id: "true_false",
+    label: "True or False",
+    description: "Decide if statements are true or false",
+    icon: <CheckCircle2 className="h-12 w-12" />,
+    color: "bg-emerald-500",
   },
 ];
 

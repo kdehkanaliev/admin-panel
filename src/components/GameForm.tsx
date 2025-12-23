@@ -21,6 +21,7 @@ const GAME_TYPES = [
   { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
   { value: 'squares', label: 'Vocabulary Squares' },
+  { value: 'true_false', label: 'True or False' },
 ];
 
 const DIFFICULTIES = [
@@ -255,6 +256,11 @@ function getInitialContent(type: Game['type']): any {
         words: [],
         hintColor: '#FF5733',
       };
+    case 'true_false':
+      return {
+        instruction: '',
+        items: [],
+      };
     default:
       return {};
   }
@@ -280,6 +286,8 @@ function getInitialCorrectAnswer(type: Game['type']): any {
       return { pairs: [] };
     case 'squares':
       return { wordLocations: [] };
+    case 'true_false':
+      return { totalRequired: 0 };
     default:
       return {};
   }
@@ -315,6 +323,8 @@ function renderTypeSpecificForm(
       return <MatchingPairsForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     case 'squares':
       return <SquaresForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
+    case 'true_false':
+      return <TrueFalseForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     default:
       return <div>Unknown game type</div>;
   }
@@ -3372,6 +3382,166 @@ const SquaresForm: React.FC<{
             </div>
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+// True or False Form Component
+const TrueFalseForm: React.FC<{
+  content: any;
+  setContent: (c: any) => void;
+  correctAnswer: any;
+  setCorrectAnswer: (a: any) => void;
+}> = ({ content, setContent, setCorrectAnswer }) => {
+  const addItem = () => {
+    const newId = Date.now();
+    setContent({
+      ...content,
+      items: [...(content.items || []), { id: newId, statement: '', image: '', audio: '', correctAnswer: true }],
+    });
+  };
+
+  const removeItem = (index: number) => {
+    const newItems = [...content.items];
+    newItems.splice(index, 1);
+    setContent({ ...content, items: newItems });
+    setCorrectAnswer({ totalRequired: newItems.length });
+  };
+
+  const updateItem = (index: number, field: 'statement' | 'image' | 'audio' | 'correctAnswer', val: any) => {
+    const newItems = [...content.items];
+    newItems[index] = { ...newItems[index], [field]: val };
+    setContent({ ...content, items: newItems });
+  };
+
+  const items = content.items || [];
+
+  // Update totalRequired whenever items change
+  React.useEffect(() => {
+    setCorrectAnswer({ totalRequired: items.length });
+  }, [items.length, setCorrectAnswer]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>True or False Statements</CardTitle>
+            <CardDescription>Add statements and mark whether they are true or false</CardDescription>
+          </div>
+          <Button type="button" onClick={addItem} size="sm">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Statement
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Instruction */}
+        <div className="space-y-2">
+          <Label htmlFor="instruction">Game Instruction</Label>
+          <Input
+            id="instruction"
+            value={content.instruction || ''}
+            onChange={(e) => setContent({ ...content, instruction: e.target.value })}
+            placeholder="e.g., Decide if the statements are true or false"
+          />
+        </div>
+
+        {/* Items */}
+        {items.map((item: any, index: number) => (
+          <div key={item.id} className="p-4 border rounded-lg space-y-4 bg-gray-50">
+            <div className="flex items-center justify-between">
+              <h4 className="font-medium">Statement {index + 1}</h4>
+              <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(index)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Statement */}
+              <div className="space-y-2">
+                <Label htmlFor={`item-${index}-statement`}>Statement *</Label>
+                <Textarea
+                  id={`item-${index}-statement`}
+                  value={item.statement}
+                  onChange={(e) => updateItem(index, 'statement', e.target.value)}
+                  placeholder="e.g., A fish can fly in the sky."
+                  required
+                  rows={3}
+                />
+              </div>
+
+              {/* Correct Answer */}
+              <div className="space-y-2">
+                <Label>Correct Answer *</Label>
+                <div className="flex gap-4">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      id={`item-${index}-true`}
+                      name={`item-${index}-answer`}
+                      checked={item.correctAnswer === true}
+                      onChange={() => updateItem(index, 'correctAnswer', true)}
+                      className="w-4 h-4"
+                    />
+                    <Label htmlFor={`item-${index}-true`} className="font-normal cursor-pointer">
+                      True
+                    </Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      id={`item-${index}-false`}
+                      name={`item-${index}-answer`}
+                      checked={item.correctAnswer === false}
+                      onChange={() => updateItem(index, 'correctAnswer', false)}
+                      className="w-4 h-4"
+                    />
+                    <Label htmlFor={`item-${index}-false`} className="font-normal cursor-pointer">
+                      False
+                    </Label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Media */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FileUpload
+                  label="Image (optional)"
+                  value={item.image || ''}
+                  onChange={(val) => updateItem(index, 'image', val)}
+                  accept="image/*"
+                  id={`item-${index}-image`}
+                />
+
+                <FileUpload
+                  label="Audio (optional)"
+                  value={item.audio || ''}
+                  onChange={(val) => updateItem(index, 'audio', val)}
+                  accept="audio/*"
+                  id={`item-${index}-audio`}
+                />
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {items.length === 0 && (
+          <p className="text-center text-muted-foreground py-8">No statements added yet. Click "Add Statement" to start.</p>
+        )}
+
+        {/* Summary */}
+        {items.length > 0 && (
+          <div className="border-t pt-4 bg-blue-50 p-4 rounded">
+            <div className="text-sm font-medium mb-2">Summary</div>
+            <div className="text-xs text-gray-600 space-y-1">
+              <div>Total Statements: {items.length}</div>
+              <div>True Answers: {items.filter((i: any) => i.correctAnswer === true).length}</div>
+              <div>False Answers: {items.filter((i: any) => i.correctAnswer === false).length}</div>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

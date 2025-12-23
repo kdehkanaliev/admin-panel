@@ -18,6 +18,7 @@ const GAME_TYPES = [
   { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
   { value: 'squares', label: 'Vocabulary Squares' },
+  { value: 'true_false', label: 'True or False' },
 ];
 
 export const Games: React.FC = () => {
@@ -42,7 +43,7 @@ export const Games: React.FC = () => {
       const params: any = {};
       if (filters.type) params.type = filters.type;
       if (filters.difficulty) params.difficulty = filters.difficulty;
-
+      
       const data = await api.games.getAll(params);
       setGames(data);
     } catch (err) {

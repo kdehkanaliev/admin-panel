@@ -24,7 +24,8 @@ export const CreateGame: React.FC = () => {
     'sort_it',
     'look_and_find',
     'matching_pairs',
-    'squares'
+    'squares',
+    'true_false'
   ];
 
   // Create initial data with type if valid
