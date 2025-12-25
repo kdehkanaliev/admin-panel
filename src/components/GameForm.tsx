@@ -2829,8 +2829,10 @@ const SquaresForm: React.FC<{
   const [selectedPath, setSelectedPath] = React.useState<[number, number][]>([]);
   const [playingAudioId, setPlayingAudioId] = React.useState<number | null>(null);
   const [collapsedWords, setCollapsedWords] = React.useState<Set<number>>(new Set());
+  const [lastAddedWordId, setLastAddedWordId] = React.useState<number | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const gridRef = React.useRef<HTMLDivElement>(null);
+  const wordRefsMap = React.useRef<Map<number, HTMLDivElement>>(new Map());
 
   const gridSize = content.gridSize || { rows: 4, cols: 4 };
   const grid: string[][] = content.grid || Array(gridSize.rows).fill(null).map(() => Array(gridSize.cols).fill(''));
@@ -2928,13 +2930,15 @@ const SquaresForm: React.FC<{
 
   // Add word
   const addWord = () => {
+    const newWordId = Date.now();
     const newWord = {
-      id: Date.now(),
+      id: newWordId,
       text: '',
       image: '',
       audio: '',
     };
     setContent({ ...content, words: [...words, newWord] });
+    setLastAddedWordId(newWordId);
   };
 
   // Remove word
@@ -2970,6 +2974,17 @@ const SquaresForm: React.FC<{
   const scrollToGrid = () => {
     gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  // Scroll to newly added word
+  React.useEffect(() => {
+    if (lastAddedWordId !== null) {
+      const wordElement = wordRefsMap.current.get(lastAddedWordId);
+      if (wordElement) {
+        wordElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setLastAddedWordId(null);
+      }
+    }
+  }, [lastAddedWordId, words]);
 
   // Handle file upload
   const handleFileUpload = (wordId: number, field: 'image' | 'audio', base64: string) => {
@@ -3230,7 +3245,17 @@ const SquaresForm: React.FC<{
               const isCollapsed = collapsedWords.has(word.id);
 
               return (
-                <div key={word.id} className="border rounded">
+                <div
+                  key={word.id}
+                  className="border rounded"
+                  ref={(el) => {
+                    if (el) {
+                      wordRefsMap.current.set(word.id, el);
+                    } else {
+                      wordRefsMap.current.delete(word.id);
+                    }
+                  }}
+                >
                   {/* Word Header */}
                   <div className="flex justify-between items-center p-4 bg-gray-50 cursor-pointer hover:bg-gray-100" onClick={() => toggleWordCollapse(word.id)}>
                     <div className="flex items-center gap-3">
