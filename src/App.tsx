@@ -14,6 +14,7 @@ import { Courses } from '@/pages/Courses';
 import { CreateCourse } from '@/pages/CreateCourse';
 import { EditCourse } from '@/pages/EditCourse';
 import { Avatars } from '@/pages/Avatars';
+import { Letters } from '@/pages/Letters';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -131,6 +132,14 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <Avatars />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/letters"
+        element={
+          <ProtectedRoute>
+            <Letters />
           </ProtectedRoute>
         }
       />

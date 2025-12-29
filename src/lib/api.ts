@@ -153,6 +153,24 @@ export interface Avatar {
   updatedAt: string;
 }
 
+// Letter Types
+export interface LetterWord {
+  word: string;
+  image: string;
+  audio: string;
+}
+
+export interface Letter {
+  _id: string;
+  letter: string;
+  letter_sound: string;
+  letter_video: string;
+  words: LetterWord[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // API Client
 export const api = {
   // Auth
@@ -448,6 +466,66 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/avatars/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Letters
+  letters: {
+    getAll: async (params?: { letter?: string }): Promise<Letter[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.letter) queryParams.append('letter', params.letter);
+
+      const response = await fetch(`${API_BASE_URL}/letters?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      const letters = await handleResponse<Letter[]>(response);
+      return letters.map(letter => ({
+        ...letter,
+        _id: letter._id || (letter as any).id,
+      }));
+    },
+
+    getById: async (id: string): Promise<Letter> => {
+      const response = await fetch(`${API_BASE_URL}/letters/${id}`, {
+        headers: getAuthHeader(),
+      });
+      const letter = await handleResponse<Letter>(response);
+      return {
+        ...letter,
+        _id: letter._id || (letter as any).id,
+      };
+    },
+
+    create: async (letterData: Omit<Letter, '_id' | 'createdAt' | 'updatedAt'>): Promise<Letter> => {
+      const response = await fetch(`${API_BASE_URL}/letters`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(letterData),
+      });
+      return handleResponse<Letter>(response);
+    },
+
+    update: async (id: string, letterData: Partial<Letter>): Promise<Letter> => {
+      const response = await fetch(`${API_BASE_URL}/letters/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(letterData),
+      });
+      return handleResponse<Letter>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/letters/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader(),
       });
