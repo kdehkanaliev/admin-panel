@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, ApiError, type Letter } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -57,6 +58,7 @@ const emptyFormData: LetterFormData = {
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export const Letters: React.FC = () => {
+  const navigate = useNavigate();
   const [letters, setLetters] = useState<Letter[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -132,28 +134,7 @@ export const Letters: React.FC = () => {
     setVideoPreviewOpen(true);
   };
 
-  // Dialog handlers
-  const handleOpenCreateDialog = () => {
-    setFormData({ ...emptyFormData, words: [{ ...emptyWord }] });
-    setIsEditing(false);
-    setEditingLetterId(null);
-    setIsDialogOpen(true);
-  };
-
-  const handleOpenEditDialog = (letter: Letter) => {
-    setFormData({
-      letter: letter.letter,
-      letter_sound: letter.letter_sound || '',
-      letter_video: letter.letter_video || '',
-      words: letter.words.length > 0 ? letter.words.map(w => ({ ...w })) : [{ ...emptyWord }],
-      games: letter.games || [],
-      isActive: letter.isActive,
-    });
-    setIsEditing(true);
-    setEditingLetterId(letter._id);
-    setIsDialogOpen(true);
-  };
-
+  // Dialog handlers for duplicate
   const handleDuplicate = (letter: Letter) => {
     setFormData({
       letter: '',
@@ -417,7 +398,7 @@ export const Letters: React.FC = () => {
             <Layers className="mr-2 h-4 w-4" />
             Bulk Add
           </Button>
-          <Button onClick={handleOpenCreateDialog}>
+          <Button onClick={() => navigate('/letters/create')}>
             <Plus className="mr-2 h-4 w-4" />
             Add Letter
           </Button>
@@ -536,7 +517,7 @@ export const Letters: React.FC = () => {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleOpenEditDialog(letter)}
+                            onClick={() => navigate(`/letters/edit/${letter._id}`)}
                             title="Edit letter"
                           >
                             <Pencil className="h-4 w-4" />

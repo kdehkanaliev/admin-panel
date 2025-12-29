@@ -25,18 +25,20 @@ const GAME_TYPES = [
 interface GameSelectorProps {
   selectedGameIds: string[];
   onChange: (gameIds: string[]) => void;
+  defaultFilterType?: string;
 }
 
 export const GameSelector: React.FC<GameSelectorProps> = ({
   selectedGameIds,
   onChange,
+  defaultFilterType = '',
 }) => {
   const [games, setGames] = useState<Game[]>([]);
   const [selectedGames, setSelectedGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterType, setFilterType] = useState('');
+  const [filterType, setFilterType] = useState(defaultFilterType);
 
   useEffect(() => {
     loadGames();
