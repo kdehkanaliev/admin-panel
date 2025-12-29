@@ -166,6 +166,7 @@ export interface Letter {
   letter_sound: string;
   letter_video: string;
   words: LetterWord[];
+  games?: string[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

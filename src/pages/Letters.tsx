@@ -24,7 +24,9 @@ import {
   Music,
   Layers,
   Check,
+  Gamepad2,
 } from 'lucide-react';
+import { GameSelector } from '@/components/GameSelector';
 
 interface WordFormData {
   word: string;
@@ -37,6 +39,7 @@ interface LetterFormData {
   letter_sound: string;
   letter_video: string;
   words: WordFormData[];
+  games: string[];
   isActive: boolean;
 }
 
@@ -47,6 +50,7 @@ const emptyFormData: LetterFormData = {
   letter_sound: '',
   letter_video: '',
   words: [{ ...emptyWord }],
+  games: [],
   isActive: true,
 };
 
@@ -142,6 +146,7 @@ export const Letters: React.FC = () => {
       letter_sound: letter.letter_sound || '',
       letter_video: letter.letter_video || '',
       words: letter.words.length > 0 ? letter.words.map(w => ({ ...w })) : [{ ...emptyWord }],
+      games: letter.games || [],
       isActive: letter.isActive,
     });
     setIsEditing(true);
@@ -155,6 +160,7 @@ export const Letters: React.FC = () => {
       letter_sound: letter.letter_sound || '',
       letter_video: letter.letter_video || '',
       words: letter.words.map(w => ({ ...w })),
+      games: letter.games || [],
       isActive: true,
     });
     setIsEditing(false);
@@ -245,6 +251,7 @@ export const Letters: React.FC = () => {
         letter_sound: formData.letter_sound,
         letter_video: formData.letter_video,
         words: validWords,
+        games: formData.games,
         isActive: formData.isActive,
       };
 
@@ -434,6 +441,7 @@ export const Letters: React.FC = () => {
               <TableRow>
                 <TableHead className="w-16">Letter</TableHead>
                 <TableHead>Words</TableHead>
+                <TableHead>Games</TableHead>
                 <TableHead className="w-24">Sound</TableHead>
                 <TableHead className="w-24">Video</TableHead>
                 <TableHead className="w-24">Status</TableHead>
@@ -443,7 +451,7 @@ export const Letters: React.FC = () => {
             <TableBody>
               {letters.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
                     No letters found. Add your first letter to get started.
                   </TableCell>
                 </TableRow>
@@ -461,6 +469,14 @@ export const Letters: React.FC = () => {
                         <span className="text-muted-foreground">
                           {letter.words.length} word{letter.words.length !== 1 ? 's' : ''}
                         </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Gamepad2 className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-muted-foreground">
+                            {letter.games?.length || 0}
+                          </span>
+                        </div>
                       </TableCell>
                       <TableCell>
                         {letter.letter_sound ? (
@@ -548,7 +564,7 @@ export const Letters: React.FC = () => {
                     {/* Expanded word list */}
                     {expandedLetter === letter._id && letter.words.length > 0 && (
                       <TableRow>
-                        <TableCell colSpan={6} className="bg-muted/30 p-4">
+                        <TableCell colSpan={7} className="bg-muted/30 p-4">
                           <div className="space-y-2">
                             <h4 className="font-semibold text-sm mb-3">Words for "{letter.letter}"</h4>
                             <div className="grid gap-3">
@@ -787,6 +803,21 @@ export const Letters: React.FC = () => {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Games section */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Gamepad2 className="h-5 w-5" />
+                <Label className="text-base font-semibold">Course Games</Label>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Select games that will be available as part of this letter's course content.
+              </p>
+              <GameSelector
+                selectedGameIds={formData.games}
+                onChange={(gameIds) => setFormData(prev => ({ ...prev, games: gameIds }))}
+              />
             </div>
 
             {error && (
