@@ -41,6 +41,8 @@ export const EditLetter: React.FC = () => {
   const [isActive, setIsActive] = useState(true);
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
 
+  console.log("selectedGameIds: ", selectedGameIds)
+
   // Video file input ref
   const videoInputRef = useRef<HTMLInputElement>(null);
 
@@ -61,7 +63,19 @@ export const EditLetter: React.FC = () => {
       setLetterVideo(data.letter_video || '');
       setWords(data.words.length > 0 ? data.words.map(w => ({ ...w })) : [{ ...emptyWord }]);
       setIsActive(data.isActive);
-      setSelectedGameIds(data.games || []);
+      // Debug: see raw games data
+      console.log("Raw data.games:", JSON.stringify(data.games, null, 2));
+      // Handle different formats: string IDs, {$oid: "..."}, or populated game objects
+      const gameIds = (data.games || []).map((g: any) => {
+        if (typeof g === 'string') return g;
+        if (g?.$oid) return g.$oid;
+        if (typeof g?.id === 'string') return g.id;  // API returns 'id' not '_id'
+        if (typeof g?._id === 'string') return g._id;
+        if (g?._id?.$oid) return g._id.$oid;
+        return null;
+      }).filter((id): id is string => typeof id === 'string');
+      console.log("Extracted gameIds:", gameIds);
+      setSelectedGameIds(gameIds);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

@@ -47,7 +47,11 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
   useEffect(() => {
     // Load full game details for selected IDs
     if (games.length > 0) {
-      const selected = games.filter(g => selectedGameIds.includes(g._id));
+      const selected = games.filter(g => {
+        const gameId = g._id || (g as any).id;
+        return selectedGameIds.includes(gameId);
+      });
+      console.log("GameSelector - games:", games.length, "selectedGameIds:", selectedGameIds, "matched:", selected.length);
       setSelectedGames(selected);
     }
   }, [games, selectedGameIds]);
@@ -69,9 +73,12 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
     }
   };
 
+  const getGameId = (game: Game) => game._id || (game as any).id;
+
   const handleAddGame = (game: Game) => {
-    if (!selectedGameIds.includes(game._id)) {
-      onChange([...selectedGameIds, game._id]);
+    const gameId = getGameId(game);
+    if (!selectedGameIds.includes(gameId)) {
+      onChange([...selectedGameIds, gameId]);
     }
   };
 
@@ -83,7 +90,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
     const matchesSearch = game.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       GAME_TYPES.find(t => t.value === game.type)?.label.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = !filterType || game.type === filterType;
-    const notSelected = !selectedGameIds.includes(game._id);
+    const notSelected = !selectedGameIds.includes(getGameId(game));
     return matchesSearch && matchesType && notSelected;
   });
 
@@ -96,6 +103,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
       </Card>
     );
   }
+  console.log("s: ", selectedGames)
 
   return (
     <div className="space-y-4">
@@ -103,7 +111,7 @@ export const GameSelector: React.FC<GameSelectorProps> = ({
         <CardHeader>
           <CardTitle>Selected Games ({selectedGames.length})</CardTitle>
           <CardDescription>
-            Games added to this course. Students will play these games.
+            Games added. Students will play these games.
           </CardDescription>
         </CardHeader>
         <CardContent>
