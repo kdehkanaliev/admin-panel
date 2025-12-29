@@ -1,9 +1,16 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
-import { LayoutDashboard, Users, Gamepad2, BookOpen, LogOut, User } from 'lucide-react';
-import logo from '@/assets/logo.png';
+import React from "react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import {
+  LayoutDashboard,
+  Users,
+  Gamepad2,
+  BookOpen,
+  LogOut,
+  User,
+} from "lucide-react";
+import logo from "@/assets/logo.png";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -14,11 +21,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation();
 
   const navigation = [
-    { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { name: 'Users', href: '/users', icon: Users },
-    { name: 'Games', href: '/games/types', icon: Gamepad2 },
-    { name: 'Courses', href: '/courses', icon: BookOpen },
-    { name: 'Avatars', href: '/avatars', icon: User },
+    { name: "Dashboard", href: "/", icon: LayoutDashboard },
+    { name: "Users", href: "/users", icon: Users },
+    { name: "Games", href: "/games/types", icon: Gamepad2 },
+    { name: "Courses", href: "/courses", icon: BookOpen },
+    { name: "Avatars", href: "/avatars", icon: User },
   ];
 
   return (
@@ -27,15 +34,24 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         {/* Sidebar */}
         <div className="w-64 bg-card border-r">
           <div className="flex flex-col h-full">
-            <div className="p-6">
+            <Link
+              to="/"
+              className="block p-6 hover:opacity-90 transition-opacity"
+            >
               <div className="flex items-center gap-3 mb-2">
-                <img src={logo} alt="Ibrat Kids Logo" className="h-12 w-auto rounded-lg" />
+                <img
+                  src={logo}
+                  alt="Ibrat Kids Logo"
+                  className="h-12 w-auto rounded-lg"
+                />
                 <div>
-                  <h1 className="text-xl font-bold text-foreground">Ibrat Kids</h1>
+                  <h1 className="text-xl font-bold text-foreground">
+                    Ibrat Kids
+                  </h1>
                   <p className="text-xs text-muted-foreground">Admin Panel</p>
                 </div>
               </div>
-            </div>
+            </Link>
 
             <nav className="flex-1 px-4 space-y-1">
               {navigation.map((item) => {
@@ -47,8 +63,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                     to={item.href}
                     className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     }`}
                   >
                     <Icon className="h-5 w-5" />
