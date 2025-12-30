@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, type CourseVideo, type CourseTest } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video, Eye } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
 import { GameSelector } from '@/components/GameSelector';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export const EditCourse: React.FC = () => {
   const navigate = useNavigate();
@@ -28,12 +29,14 @@ export const EditCourse: React.FC = () => {
     isActive: true,
     thumbnail: '', // Existing URL
     title_text_image: '', // Existing URL
+    background_image: '', // Existing URL
     introduction_video: '', // Existing URL
   });
 
   // File states (only set if user uploads new files)
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [titleTextImageFile, setTitleTextImageFile] = useState<File | null>(null);
+  const [backgroundImageFile, setBackgroundImageFile] = useState<File | null>(null);
   const [introVideoFile, setIntroVideoFile] = useState<File | null>(null);
 
   const [courseVideos, setCourseVideos] = useState<CourseVideo[]>([]);
@@ -43,6 +46,12 @@ export const EditCourse: React.FC = () => {
     videoFile: null as File | null,
     tests: [] as CourseTest[],
   });
+  // Local state for inputs to prevent re-renders on every keystroke
+  const [videoTitleInput, setVideoTitleInput] = useState('');
+  const [videoDescInput, setVideoDescInput] = useState('');
+  const titleDebounceTimer = useRef<NodeJS.Timeout | null>(null);
+  const descDebounceTimer = useRef<NodeJS.Timeout | null>(null);
+
   const [videoFiles, setVideoFiles] = useState<File[]>([]);
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
   const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
@@ -57,6 +66,7 @@ export const EditCourse: React.FC = () => {
   // Track replacement files for existing videos (keyed by original video_url)
   const [replacementVideoFiles, setReplacementVideoFiles] = useState<Map<string, File>>(new Map());
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
+  const [previewVideoIndex, setPreviewVideoIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -77,6 +87,7 @@ export const EditCourse: React.FC = () => {
         difficulty: course.difficulty,
         thumbnail: course.thumbnail,
         title_text_image: course.title_text_image || '',
+        background_image: (course as any).background_image || '',
         duration: course.duration,
         introduction_video: course.introduction_video,
         introduction_text: course.introduction_text || '',
@@ -107,6 +118,37 @@ export const EditCourse: React.FC = () => {
     }
   };
 
+  // Debounced handlers for video title and description
+  const handleVideoTitleChange = (value: string) => {
+    setVideoTitleInput(value);
+    if (titleDebounceTimer.current) {
+      clearTimeout(titleDebounceTimer.current);
+    }
+    titleDebounceTimer.current = setTimeout(() => {
+      setCurrentVideo(prev => ({ ...prev, title: value }));
+    }, 300);
+  };
+
+  const handleVideoDescChange = (value: string) => {
+    setVideoDescInput(value);
+    if (descDebounceTimer.current) {
+      clearTimeout(descDebounceTimer.current);
+    }
+    descDebounceTimer.current = setTimeout(() => {
+      setCurrentVideo(prev => ({ ...prev, description: value }));
+    }, 300);
+  };
+
+  // Sync local input state when currentVideo is reset
+  useEffect(() => {
+    if (currentVideo.title === '' && videoTitleInput !== '') {
+      setVideoTitleInput('');
+    }
+    if (currentVideo.description === '' && videoDescInput !== '') {
+      setVideoDescInput('');
+    }
+  }, [currentVideo.title, currentVideo.description, videoTitleInput, videoDescInput]);
+
   const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -130,6 +172,19 @@ export const EditCourse: React.FC = () => {
     }
 
     setTitleTextImageFile(file);
+    setError('');
+  };
+
+  const handleBackgroundImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file');
+      return;
+    }
+
+    setBackgroundImageFile(file);
     setError('');
   };
 
@@ -314,6 +369,9 @@ export const EditCourse: React.FC = () => {
       }
       if (titleTextImageFile) {
         formDataToSend.append('title_text_image', titleTextImageFile);
+      }
+      if (backgroundImageFile) {
+        formDataToSend.append('background_image', backgroundImageFile);
       }
       if (introVideoFile) {
         formDataToSend.append('introduction_video', introVideoFile);
@@ -550,6 +608,37 @@ export const EditCourse: React.FC = () => {
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="background_image">Background Image</Label>
+              {backgroundImageFile ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-green-600">New file selected: {backgroundImageFile.name}</p>
+                  <img
+                    src={URL.createObjectURL(backgroundImageFile)}
+                    alt="New background image preview"
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
+              ) : formData.background_image ? (
+                <div className="mb-2 space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Current: {formData.background_image.split('/').pop()}
+                  </p>
+                  <img
+                    src={formData.background_image}
+                    alt="Current background image"
+                    className="w-full max-w-md rounded-lg border"
+                  />
+                </div>
+              ) : null}
+              <Input
+                id="background_image"
+                type="file"
+                accept="image/*"
+                onChange={handleBackgroundImageUpload}
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label htmlFor="isActive">Status</Label>
               <Select
                 id="isActive"
@@ -625,8 +714,8 @@ export const EditCourse: React.FC = () => {
                 <Label htmlFor="video_title">Video Title</Label>
                 <Input
                   id="video_title"
-                  value={currentVideo.title}
-                  onChange={(e) => setCurrentVideo({ ...currentVideo, title: e.target.value })}
+                  value={videoTitleInput}
+                  onChange={(e) => handleVideoTitleChange(e.target.value)}
                   placeholder="e.g., Lesson 1: Introduction"
                 />
               </div>
@@ -635,10 +724,8 @@ export const EditCourse: React.FC = () => {
                 <Label htmlFor="video_description">Video Description</Label>
                 <Textarea
                   id="video_description"
-                  value={currentVideo.description}
-                  onChange={(e) =>
-                    setCurrentVideo({ ...currentVideo, description: e.target.value })
-                  }
+                  value={videoDescInput}
+                  onChange={(e) => handleVideoDescChange(e.target.value)}
                   placeholder="Describe what this video covers"
                   rows={2}
                 />
@@ -802,6 +889,15 @@ export const EditCourse: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setPreviewVideoIndex(index)}
+                              title="Preview video"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              type="button"
                               variant="outline"
                               size="sm"
                               onClick={() => handleStartEditVideo(index)}
@@ -889,6 +985,75 @@ export const EditCourse: React.FC = () => {
           }}
           onClose={() => setEditingTestsForVideo(null)}
         />
+      )}
+
+      {previewVideoIndex !== null && courseVideos[previewVideoIndex] && (
+        <Dialog open={true} onOpenChange={() => setPreviewVideoIndex(null)}>
+          <DialogContent className="max-w-3xl">
+            <DialogHeader>
+              <DialogTitle>
+                Preview: {courseVideos[previewVideoIndex].title || 'Untitled Video'}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {courseVideos[previewVideoIndex].description && (
+                <p className="text-sm text-muted-foreground">
+                  {courseVideos[previewVideoIndex].description}
+                </p>
+              )}
+              {(() => {
+                const video = courseVideos[previewVideoIndex];
+                const isExistingVideo = video.video_url && video.video_url.startsWith('http');
+                const hasReplacement = isExistingVideo && replacementVideoFiles.has(video.video_url);
+
+                if (hasReplacement) {
+                  // Show replacement video
+                  return (
+                    <video
+                      src={URL.createObjectURL(replacementVideoFiles.get(video.video_url)!)}
+                      controls
+                      className="w-full rounded-lg border"
+                    />
+                  );
+                } else if (isExistingVideo) {
+                  // Show existing video from server
+                  return (
+                    <video
+                      src={video.video_url}
+                      controls
+                      className="w-full rounded-lg border"
+                    />
+                  );
+                } else {
+                  // Show new video file
+                  const newVideoIndex = courseVideos
+                    .slice(0, previewVideoIndex)
+                    .filter(v => !v.video_url.startsWith('http')).length;
+                  if (videoFiles[newVideoIndex]) {
+                    return (
+                      <video
+                        src={URL.createObjectURL(videoFiles[newVideoIndex])}
+                        controls
+                        className="w-full rounded-lg border"
+                      />
+                    );
+                  }
+                }
+                return null;
+              })()}
+              {courseVideos[previewVideoIndex].tests &&
+               courseVideos[previewVideoIndex].tests.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {courseVideos[previewVideoIndex].tests.length} quiz
+                  {courseVideos[previewVideoIndex].tests.length !== 1 ? 'zes' : ''} attached
+                </p>
+              )}
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button onClick={() => setPreviewVideoIndex(null)}>Close</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

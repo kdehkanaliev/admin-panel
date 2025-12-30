@@ -4,7 +4,7 @@ import { api, ApiError, type Course } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Pencil, Trash2, Play, Clock } from 'lucide-react';
+import { Plus, Pencil, Trash2, Play, Clock, Eye } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export const Courses: React.FC = () => {
@@ -15,6 +15,8 @@ export const Courses: React.FC = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
+  const [courseToPreview, setCourseToPreview] = useState<Course | null>(null);
 
   useEffect(() => {
     loadCourses();
@@ -40,6 +42,11 @@ export const Courses: React.FC = () => {
   const handleDeleteClick = (course: Course) => {
     setCourseToDelete(course);
     setDeleteDialogOpen(true);
+  };
+
+  const handlePreviewClick = (course: Course) => {
+    setCourseToPreview(course);
+    setPreviewDialogOpen(true);
   };
 
   const handleDeleteConfirm = async () => {
@@ -169,7 +176,16 @@ export const Courses: React.FC = () => {
                         <Button
                           variant="ghost"
                           size="icon"
+                          onClick={() => handlePreviewClick(course)}
+                          title="Preview"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           onClick={() => navigate(`/courses/edit/${course._id}`)}
+                          title="Edit"
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -177,6 +193,7 @@ export const Courses: React.FC = () => {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleDeleteClick(course)}
+                          title="Delete"
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
@@ -214,6 +231,79 @@ export const Courses: React.FC = () => {
             >
               {isDeleting ? 'Deleting...' : 'Delete'}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={previewDialogOpen} onOpenChange={setPreviewDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Course Preview: {courseToPreview?.title}</DialogTitle>
+            <DialogDescription>
+              Preview course content including title image and videos
+            </DialogDescription>
+          </DialogHeader>
+          {courseToPreview && (
+            <div className="space-y-6">
+              {/* Title Text Image Section */}
+              {courseToPreview.title_text_image && (
+                <div className="space-y-2">
+                  <h3 className="font-semibold text-lg">Title Text Image</h3>
+                  <img
+                    src={courseToPreview.title_text_image}
+                    alt={`${courseToPreview.title} - Title Image`}
+                    className="w-full rounded-lg border"
+                  />
+                </div>
+              )}
+
+              {/* Course Videos Section */}
+              {courseToPreview.course_videos && courseToPreview.course_videos.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-lg">
+                    Course Videos ({courseToPreview.course_videos.length})
+                  </h3>
+                  <div className="space-y-4">
+                    {courseToPreview.course_videos.map((video, index) => (
+                      <div key={index} className="border rounded-lg p-4 space-y-3">
+                        <div>
+                          <h4 className="font-medium">
+                            {index + 1}. {video.title}
+                          </h4>
+                          {video.description && (
+                            <p className="text-sm text-muted-foreground mt-1">
+                              {video.description}
+                            </p>
+                          )}
+                        </div>
+                        {video.video_url && (
+                          <video
+                            src={video.video_url}
+                            controls
+                            className="w-full rounded-lg border"
+                          />
+                        )}
+                        {video.tests && video.tests.length > 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            {video.tests.length} quiz{video.tests.length !== 1 ? 'zes' : ''} attached
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!courseToPreview.title_text_image &&
+               (!courseToPreview.course_videos || courseToPreview.course_videos.length === 0) && (
+                <p className="text-center text-muted-foreground py-8">
+                  No preview content available for this course
+                </p>
+              )}
+            </div>
+          )}
+          <div className="flex justify-end mt-4">
+            <Button onClick={() => setPreviewDialogOpen(false)}>Close</Button>
           </div>
         </DialogContent>
       </Dialog>
