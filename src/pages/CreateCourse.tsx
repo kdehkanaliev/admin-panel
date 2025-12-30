@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError, type CourseVideo, type CourseTest } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,6 +46,8 @@ export const CreateCourse: React.FC = () => {
   const titleDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const descDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Store video files separately to send with form
+  const [videoFiles, setVideoFiles] = useState<File[]>([]);
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
   const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
@@ -81,6 +83,50 @@ export const CreateCourse: React.FC = () => {
       setVideoDescInput('');
     }
   }, [currentVideo.title, currentVideo.description]);
+
+  // Memoize object URLs to prevent re-creation on every render
+  const thumbnailPreviewUrl = useMemo(
+    () => thumbnailFile ? URL.createObjectURL(thumbnailFile) : null,
+    [thumbnailFile]
+  );
+
+  const titleTextImagePreviewUrl = useMemo(
+    () => titleTextImageFile ? URL.createObjectURL(titleTextImageFile) : null,
+    [titleTextImageFile]
+  );
+
+  const backgroundImagePreviewUrl = useMemo(
+    () => backgroundImageFile ? URL.createObjectURL(backgroundImageFile) : null,
+    [backgroundImageFile]
+  );
+
+  const introVideoPreviewUrl = useMemo(
+    () => introVideoFile ? URL.createObjectURL(introVideoFile) : null,
+    [introVideoFile]
+  );
+
+  const currentVideoPreviewUrl = useMemo(
+    () => currentVideo.videoFile ? URL.createObjectURL(currentVideo.videoFile) : null,
+    [currentVideo.videoFile]
+  );
+
+  // Memoize preview video URL based on the video being previewed
+  const previewDialogVideoUrl = useMemo(() => {
+    if (previewVideoIndex === null || !videoFiles[previewVideoIndex]) return null;
+    return URL.createObjectURL(videoFiles[previewVideoIndex]);
+  }, [previewVideoIndex, videoFiles]);
+
+  // Cleanup object URLs on unmount
+  useEffect(() => {
+    return () => {
+      if (thumbnailPreviewUrl) URL.revokeObjectURL(thumbnailPreviewUrl);
+      if (titleTextImagePreviewUrl) URL.revokeObjectURL(titleTextImagePreviewUrl);
+      if (backgroundImagePreviewUrl) URL.revokeObjectURL(backgroundImagePreviewUrl);
+      if (introVideoPreviewUrl) URL.revokeObjectURL(introVideoPreviewUrl);
+      if (currentVideoPreviewUrl) URL.revokeObjectURL(currentVideoPreviewUrl);
+      if (previewDialogVideoUrl) URL.revokeObjectURL(previewDialogVideoUrl);
+    };
+  }, [thumbnailPreviewUrl, titleTextImagePreviewUrl, backgroundImagePreviewUrl, introVideoPreviewUrl, currentVideoPreviewUrl, previewDialogVideoUrl]);
 
   const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -146,9 +192,6 @@ export const CreateCourse: React.FC = () => {
     setCurrentVideo(prev => ({ ...prev, videoFile: file }));
     setError('');
   };
-
-  // Store video files separately to send with form
-  const [videoFiles, setVideoFiles] = useState<File[]>([]);
 
   const handleAddCourseVideo = () => {
     if (!currentVideo.title || !currentVideo.videoFile) {
@@ -369,11 +412,11 @@ export const CreateCourse: React.FC = () => {
                 accept="image/*"
                 onChange={handleThumbnailUpload}
               />
-              {thumbnailFile && (
+              {thumbnailFile && thumbnailPreviewUrl && (
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-muted-foreground">Selected: {thumbnailFile.name}</p>
                   <img
-                    src={URL.createObjectURL(thumbnailFile)}
+                    src={thumbnailPreviewUrl}
                     alt="Thumbnail preview"
                     className="w-32 h-32 object-cover rounded-lg border"
                   />
@@ -389,11 +432,11 @@ export const CreateCourse: React.FC = () => {
                 accept="image/*"
                 onChange={handleTitleTextImageUpload}
               />
-              {titleTextImageFile && (
+              {titleTextImageFile && titleTextImagePreviewUrl && (
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-muted-foreground">Selected: {titleTextImageFile.name}</p>
                   <img
-                    src={URL.createObjectURL(titleTextImageFile)}
+                    src={titleTextImagePreviewUrl}
                     alt="Title text image preview"
                     className="w-full max-w-md rounded-lg border"
                   />
@@ -409,11 +452,11 @@ export const CreateCourse: React.FC = () => {
                 accept="image/*"
                 onChange={handleBackgroundImageUpload}
               />
-              {backgroundImageFile && (
+              {backgroundImageFile && backgroundImagePreviewUrl && (
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-muted-foreground">Selected: {backgroundImageFile.name}</p>
                   <img
-                    src={URL.createObjectURL(backgroundImageFile)}
+                    src={backgroundImagePreviewUrl}
                     alt="Background image preview"
                     className="w-full max-w-md rounded-lg border"
                   />
@@ -448,11 +491,11 @@ export const CreateCourse: React.FC = () => {
                 accept="video/*"
                 onChange={handleIntroVideoUpload}
               />
-              {introVideoFile && (
+              {introVideoFile && introVideoPreviewUrl && (
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-muted-foreground">Selected: {introVideoFile.name}</p>
                   <video
-                    src={URL.createObjectURL(introVideoFile)}
+                    src={introVideoPreviewUrl}
                     controls
                     className="w-full max-w-md rounded-lg border"
                   />
@@ -498,11 +541,11 @@ export const CreateCourse: React.FC = () => {
                   accept="video/*"
                   onChange={handleCourseVideoUpload}
                 />
-                {currentVideo.videoFile && (
+                {currentVideo.videoFile && currentVideoPreviewUrl && (
                   <div className="mt-2 space-y-2">
                     <p className="text-sm text-muted-foreground">Selected: {currentVideo.videoFile.name}</p>
                     <video
-                      src={URL.createObjectURL(currentVideo.videoFile)}
+                      src={currentVideoPreviewUrl}
                       controls
                       className="w-full max-w-md rounded-lg border"
                     />
@@ -653,9 +696,9 @@ export const CreateCourse: React.FC = () => {
                   {courseVideos[previewVideoIndex].description}
                 </p>
               )}
-              {videoFiles[previewVideoIndex] && (
+              {previewDialogVideoUrl && (
                 <video
-                  src={URL.createObjectURL(videoFiles[previewVideoIndex])}
+                  src={previewDialogVideoUrl}
                   controls
                   className="w-full rounded-lg border"
                 />
