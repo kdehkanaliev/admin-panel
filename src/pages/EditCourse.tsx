@@ -49,8 +49,8 @@ export const EditCourse: React.FC = () => {
   // Local state for inputs to prevent re-renders on every keystroke
   const [videoTitleInput, setVideoTitleInput] = useState('');
   const [videoDescInput, setVideoDescInput] = useState('');
-  const titleDebounceTimer = useRef<NodeJS.Timeout | null>(null);
-  const descDebounceTimer = useRef<NodeJS.Timeout | null>(null);
+  const titleDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const descDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [videoFiles, setVideoFiles] = useState<File[]>([]);
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
