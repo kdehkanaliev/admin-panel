@@ -101,8 +101,6 @@ export interface CourseVideo {
   description: string;
   video_url: string;
   tests: CourseTest[];
-  start_second?: number;
-  end_second?: number;
 }
 
 export interface MatchingPair {
@@ -136,8 +134,6 @@ export interface Course {
   thumbnail: string;
   duration: number;
   introduction_video: string;
-  introduction_video_start_second?: number;
-  introduction_video_end_second?: number;
   introduction_text: string;
   course_videos: CourseVideo[];
   games?: string[];
@@ -169,8 +165,6 @@ export interface Letter {
   letter: string;
   letter_sound: string;
   letter_video: string;
-  letter_video_start_second?: number;
-  letter_video_end_second?: number;
   words: LetterWord[];
   games?: string[];
   isActive: boolean;
