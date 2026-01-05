@@ -107,6 +107,14 @@ export const EditCourse: React.FC = () => {
         isActive: course.isActive,
       });
 
+      // Load existing intro video trim values
+      if (course.introduction_video_start_second !== undefined && course.introduction_video_start_second > 0) {
+        setExistingIntroVideoStartSecond(course.introduction_video_start_second);
+      }
+      if (course.introduction_video_end_second !== undefined && course.introduction_video_end_second > 0) {
+        setExistingIntroVideoEndSecond(course.introduction_video_end_second);
+      }
+
       // Check for different possible field names for videos
       const videosFromApi = course.course_videos || (course as any).videos || (course as any).courseVideos || [];
 
@@ -116,9 +124,27 @@ export const EditCourse: React.FC = () => {
         description: video.description || '',
         video_url: video.video_url || video.videoUrl || video.url || '',
         tests: Array.isArray(video.tests) ? video.tests : [],
+        start_second: video.start_second,
+        end_second: video.end_second,
       }));
 
       setCourseVideos(normalizedVideos);
+
+      // Load existing video trim values into the Map
+      const initialCropData = new Map<string, { startSecond: number | ''; endSecond: number | '' }>();
+      normalizedVideos.forEach((video: any) => {
+        if (video.video_url && video.video_url.startsWith('http')) {
+          const hasStartSecond = video.start_second !== undefined && video.start_second > 0;
+          const hasEndSecond = video.end_second !== undefined && video.end_second > 0;
+          if (hasStartSecond || hasEndSecond) {
+            initialCropData.set(video.video_url, {
+              startSecond: hasStartSecond ? video.start_second : '',
+              endSecond: hasEndSecond ? video.end_second : '',
+            });
+          }
+        }
+      });
+      setExistingVideoCropData(initialCropData);
       setSelectedGameIds(course.games || []);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -357,9 +383,13 @@ export const EditCourse: React.FC = () => {
       description: video.description,
       newVideoFile: null,
     });
-    // Load existing crop data if any
-    const existingCrop = video.video_url && existingVideoCropData.get(video.video_url);
-    setEditingVideoCrop(existingCrop || { startSecond: '', endSecond: '' });
+    // Load existing crop data if any - check Map first, then fallback to video's own values
+    const cropFromMap = video.video_url ? existingVideoCropData.get(video.video_url) : undefined;
+    const cropFromVideo = {
+      startSecond: (video.start_second !== undefined && video.start_second > 0) ? video.start_second : '' as number | '',
+      endSecond: (video.end_second !== undefined && video.end_second > 0) ? video.end_second : '' as number | '',
+    };
+    setEditingVideoCrop(cropFromMap || cropFromVideo);
   };
 
   // Cancel editing
@@ -1196,12 +1226,21 @@ export const EditCourse: React.FC = () => {
                                   )}
                                 </p>
                               )}
-                              {video.video_url && existingVideoCropData.has(video.video_url) && (
-                                <p className="text-xs text-blue-600 flex items-center gap-1">
-                                  <Scissors className="h-3 w-3" />
-                                  Trim: {existingVideoCropData.get(video.video_url)?.startSecond || 0}s - {existingVideoCropData.get(video.video_url)?.endSecond || 0}s
-                                </p>
-                              )}
+                              {(() => {
+                                // Show trim values from Map or from video's own properties
+                                const cropFromMap = video.video_url ? existingVideoCropData.get(video.video_url) : undefined;
+                                const startSec = cropFromMap?.startSecond || video.start_second || 0;
+                                const endSec = cropFromMap?.endSecond || video.end_second || 0;
+                                if (startSec > 0 || endSec > 0) {
+                                  return (
+                                    <p className="text-xs text-blue-600 flex items-center gap-1">
+                                      <Scissors className="h-3 w-3" />
+                                      Trim: {startSec}s - {endSec}s
+                                    </p>
+                                  );
+                                }
+                                return null;
+                              })()}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">

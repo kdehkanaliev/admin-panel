@@ -69,6 +69,13 @@ export const EditLetter: React.FC = () => {
       setLetter(data.letter);
       setLetterSound(data.letter_sound || '');
       setLetterVideo(data.letter_video || '');
+      // Load existing video trim values
+      if (data.letter_video_start_second !== undefined && data.letter_video_start_second > 0) {
+        setExistingVideoStartSecond(data.letter_video_start_second);
+      }
+      if (data.letter_video_end_second !== undefined && data.letter_video_end_second > 0) {
+        setExistingVideoEndSecond(data.letter_video_end_second);
+      }
       setWords(data.words.length > 0 ? data.words.map(w => ({ ...w })) : [{ ...emptyWord }]);
       setIsActive(data.isActive);
       // Debug: see raw games data
