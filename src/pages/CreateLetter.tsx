@@ -16,6 +16,7 @@ import {
   X,
   Video,
   Loader2,
+  Scissors,
 } from 'lucide-react';
 
 interface WordFormData {
@@ -35,6 +36,8 @@ export const CreateLetter: React.FC = () => {
   const [letter, setLetter] = useState('');
   const [letterSound, setLetterSound] = useState('');
   const [letterVideo, setLetterVideo] = useState('');
+  const [letterVideoStartSecond, setLetterVideoStartSecond] = useState<number | ''>('');
+  const [letterVideoEndSecond, setLetterVideoEndSecond] = useState<number | ''>('');
   const [words, setWords] = useState<WordFormData[]>([{ ...emptyWord }]);
   const [isActive, setIsActive] = useState(true);
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
@@ -110,9 +113,16 @@ export const CreateLetter: React.FC = () => {
         words: validWords,
         games: selectedGameIds,
         isActive: isActive,
+        // Video crop params (processed by backend)
+        ...(letterVideoStartSecond !== '' && letterVideoStartSecond > 0 && {
+          letter_video_start_second: letterVideoStartSecond,
+        }),
+        ...(letterVideoEndSecond !== '' && letterVideoEndSecond > 0 && {
+          letter_video_end_second: letterVideoEndSecond,
+        }),
       };
 
-      await api.letters.create(submitData);
+      await api.letters.create(submitData as Parameters<typeof api.letters.create>[0]);
       navigate('/letters');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -216,6 +226,48 @@ export const CreateLetter: React.FC = () => {
                         controls
                         className="w-full rounded-md max-h-48"
                       />
+                    )}
+                    {/* Video Crop Settings */}
+                    {letterVideo && (
+                      <div className="p-3 border rounded-md bg-muted/30 space-y-3">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <Scissors className="h-4 w-4" />
+                          Video Trim Settings
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <Label htmlFor="video-start" className="text-xs">
+                              Trim from start (seconds)
+                            </Label>
+                            <Input
+                              id="video-start"
+                              type="number"
+                              min="0"
+                              step="0.1"
+                              placeholder="0"
+                              value={letterVideoStartSecond}
+                              onChange={(e) => setLetterVideoStartSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="video-end" className="text-xs">
+                              Trim from end (seconds)
+                            </Label>
+                            <Input
+                              id="video-end"
+                              type="number"
+                              min="0"
+                              step="0.1"
+                              placeholder="0"
+                              value={letterVideoEndSecond}
+                              onChange={(e) => setLetterVideoEndSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Specify seconds to trim from the beginning and end of the video
+                        </p>
+                      </div>
                     )}
                   </div>
                 )}

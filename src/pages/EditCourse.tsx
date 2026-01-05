@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video, Eye } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video, Eye, Scissors } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
 import { GameSelector } from '@/components/GameSelector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -38,6 +38,8 @@ export const EditCourse: React.FC = () => {
   const [titleTextImageFile, setTitleTextImageFile] = useState<File | null>(null);
   const [backgroundImageFile, setBackgroundImageFile] = useState<File | null>(null);
   const [introVideoFile, setIntroVideoFile] = useState<File | null>(null);
+  const [introVideoStartSecond, setIntroVideoStartSecond] = useState<number | ''>('');
+  const [introVideoEndSecond, setIntroVideoEndSecond] = useState<number | ''>('');
 
   const [courseVideos, setCourseVideos] = useState<CourseVideo[]>([]);
   const [currentVideo, setCurrentVideo] = useState({
@@ -45,6 +47,8 @@ export const EditCourse: React.FC = () => {
     description: '',
     videoFile: null as File | null,
     tests: [] as CourseTest[],
+    startSecond: '' as number | '',
+    endSecond: '' as number | '',
   });
   // Local state for inputs to prevent re-renders on every keystroke
   const [videoTitleInput, setVideoTitleInput] = useState('');
@@ -53,6 +57,8 @@ export const EditCourse: React.FC = () => {
   const descDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [videoFiles, setVideoFiles] = useState<File[]>([]);
+  // Store crop values for new videos
+  const [videoCropData, setVideoCropData] = useState<Array<{ startSecond: number | ''; endSecond: number | '' }>>([]);
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
   const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
 
@@ -288,6 +294,12 @@ export const EditCourse: React.FC = () => {
     // Store the file
     setVideoFiles([...videoFiles, currentVideo.videoFile]);
 
+    // Store crop data for the new video
+    setVideoCropData([...videoCropData, {
+      startSecond: currentVideo.startSecond,
+      endSecond: currentVideo.endSecond,
+    }]);
+
     setCourseVideos([
       ...courseVideos,
       {
@@ -303,6 +315,8 @@ export const EditCourse: React.FC = () => {
       description: '',
       videoFile: null,
       tests: [],
+      startSecond: '',
+      endSecond: '',
     });
     setError('');
   };
@@ -311,11 +325,12 @@ export const EditCourse: React.FC = () => {
     const video = courseVideos[index];
 
     // If this video has a URL (existing video), just remove it from the list
-    // If this video is new (no full URL), also remove its file
+    // If this video is new (no full URL), also remove its file and crop data
     if (!video.video_url.startsWith('http')) {
       // This is a new video, find its index in videoFiles
       const newVideoIndex = courseVideos.slice(0, index).filter(v => !v.video_url.startsWith('http')).length;
       setVideoFiles(videoFiles.filter((_, i) => i !== newVideoIndex));
+      setVideoCropData(videoCropData.filter((_, i) => i !== newVideoIndex));
     } else {
       // Remove any replacement file for this video
       const newReplacements = new Map(replacementVideoFiles);
@@ -397,6 +412,7 @@ export const EditCourse: React.FC = () => {
     // Auto-add current video if it has title and file
     let finalCourseVideos = [...courseVideos];
     let finalVideoFiles = [...videoFiles];
+    let finalVideoCropData = [...videoCropData];
 
     if (currentVideo.title && currentVideo.videoFile) {
       finalVideoFiles.push(currentVideo.videoFile);
@@ -406,6 +422,10 @@ export const EditCourse: React.FC = () => {
         video_url: currentVideo.videoFile.name,
         tests: currentVideo.tests,
       } as CourseVideo);
+      finalVideoCropData.push({
+        startSecond: currentVideo.startSecond,
+        endSecond: currentVideo.endSecond,
+      });
     }
 
     try {
@@ -440,19 +460,21 @@ export const EditCourse: React.FC = () => {
       }
       if (introVideoFile) {
         formDataToSend.append('introduction_video', introVideoFile);
+        // Add intro video crop params if set
+        if (introVideoStartSecond !== '' && introVideoStartSecond > 0) {
+          formDataToSend.append('introduction_video_start_second', introVideoStartSecond.toString());
+        }
+        if (introVideoEndSecond !== '' && introVideoEndSecond > 0) {
+          formDataToSend.append('introduction_video_end_second', introVideoEndSecond.toString());
+        }
       }
 
       // Build the course videos data and files list
       // We need to handle three cases:
       // 1. Existing videos without replacement - keep their video_url
       // 2. Existing videos with replacement - upload new file
-      // 3. New videos - upload new file
-      const courseVideosData: Array<{
-        title: string;
-        description: string;
-        video_url?: string;
-        tests: CourseTest[];
-      }> = [];
+      // 3. New videos - upload new file (with crop data)
+      const courseVideosData: Array<Record<string, any>> = [];
 
       const allVideoFiles: File[] = [];
 
@@ -482,15 +504,24 @@ export const EditCourse: React.FC = () => {
             tests: video.tests || [],
           });
         } else {
-          // New video - upload file
+          // New video - upload file with crop data
           allVideoFiles.push(finalVideoFiles[newVideoIndex]);
-          newVideoIndex++;
-          courseVideosData.push({
+          const cropData = finalVideoCropData[newVideoIndex] || { startSecond: '', endSecond: '' };
+          const videoData: Record<string, any> = {
             title: video.title,
             description: video.description,
             // video_url omitted - backend will assign from uploaded file
             tests: video.tests || [],
-          });
+          };
+          // Add crop values if set
+          if (cropData.startSecond !== '' && cropData.startSecond > 0) {
+            videoData.start_second = cropData.startSecond;
+          }
+          if (cropData.endSecond !== '' && cropData.endSecond > 0) {
+            videoData.end_second = cropData.endSecond;
+          }
+          courseVideosData.push(videoData);
+          newVideoIndex++;
         }
       });
 
@@ -745,6 +776,46 @@ export const EditCourse: React.FC = () => {
                     controls
                     className="w-full max-w-md rounded-lg border"
                   />
+                  {/* Intro Video Crop Settings */}
+                  <div className="p-3 border rounded-md bg-muted/30 space-y-3 max-w-md">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <Scissors className="h-4 w-4" />
+                      Video Trim Settings
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <Label htmlFor="intro-video-start" className="text-xs">
+                          Trim from start (seconds)
+                        </Label>
+                        <Input
+                          id="intro-video-start"
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          placeholder="0"
+                          value={introVideoStartSecond}
+                          onChange={(e) => setIntroVideoStartSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="intro-video-end" className="text-xs">
+                          Trim from end (seconds)
+                        </Label>
+                        <Input
+                          id="intro-video-end"
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          placeholder="0"
+                          value={introVideoEndSecond}
+                          onChange={(e) => setIntroVideoEndSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Specify seconds to trim from the beginning and end of the video
+                    </p>
+                  </div>
                 </div>
               ) : formData.introduction_video ? (
                 <div className="mb-2 space-y-2">
@@ -812,6 +883,52 @@ export const EditCourse: React.FC = () => {
                       controls
                       className="w-full max-w-md rounded-lg border"
                     />
+                    {/* Course Video Crop Settings */}
+                    <div className="p-3 border rounded-md bg-muted/30 space-y-3 max-w-md">
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <Scissors className="h-4 w-4" />
+                        Video Trim Settings
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="course-video-start" className="text-xs">
+                            Trim from start (seconds)
+                          </Label>
+                          <Input
+                            id="course-video-start"
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            placeholder="0"
+                            value={currentVideo.startSecond}
+                            onChange={(e) => setCurrentVideo(prev => ({
+                              ...prev,
+                              startSecond: e.target.value ? parseFloat(e.target.value) : ''
+                            }))}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="course-video-end" className="text-xs">
+                            Trim from end (seconds)
+                          </Label>
+                          <Input
+                            id="course-video-end"
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            placeholder="0"
+                            value={currentVideo.endSecond}
+                            onChange={(e) => setCurrentVideo(prev => ({
+                              ...prev,
+                              endSecond: e.target.value ? parseFloat(e.target.value) : ''
+                            }))}
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Specify seconds to trim from the beginning and end of the video
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>

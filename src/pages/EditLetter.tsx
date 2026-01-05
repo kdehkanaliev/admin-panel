@@ -16,6 +16,7 @@ import {
   X,
   Video,
   Loader2,
+  Scissors,
 } from 'lucide-react';
 
 interface WordFormData {
@@ -37,6 +38,9 @@ export const EditLetter: React.FC = () => {
   const [letter, setLetter] = useState('');
   const [letterSound, setLetterSound] = useState('');
   const [letterVideo, setLetterVideo] = useState('');
+  const [letterVideoStartSecond, setLetterVideoStartSecond] = useState<number | ''>('');
+  const [letterVideoEndSecond, setLetterVideoEndSecond] = useState<number | ''>('');
+  const [isNewVideo, setIsNewVideo] = useState(false);
   const [words, setWords] = useState<WordFormData[]>([{ ...emptyWord }]);
   const [isActive, setIsActive] = useState(true);
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
@@ -127,6 +131,10 @@ export const EditLetter: React.FC = () => {
     const reader = new FileReader();
     reader.onloadend = () => {
       setLetterVideo(reader.result as string);
+      setIsNewVideo(true);
+      // Reset crop values when new video is uploaded
+      setLetterVideoStartSecond('');
+      setLetterVideoEndSecond('');
     };
     reader.readAsDataURL(file);
   };
@@ -142,7 +150,7 @@ export const EditLetter: React.FC = () => {
     try {
       setIsSubmitting(true);
 
-      const submitData = {
+      const submitData: Record<string, any> = {
         letter: letter.toUpperCase(),
         letter_sound: letterSound,
         letter_video: letterVideo,
@@ -150,6 +158,16 @@ export const EditLetter: React.FC = () => {
         games: selectedGameIds,
         isActive: isActive,
       };
+
+      // Add video crop params if a new video is uploaded and crop values are set
+      if (isNewVideo) {
+        if (letterVideoStartSecond !== '' && letterVideoStartSecond > 0) {
+          submitData.letter_video_start_second = letterVideoStartSecond;
+        }
+        if (letterVideoEndSecond !== '' && letterVideoEndSecond > 0) {
+          submitData.letter_video_end_second = letterVideoEndSecond;
+        }
+      }
 
       await api.letters.update(id!, submitData);
       navigate('/letters');
@@ -258,6 +276,48 @@ export const EditLetter: React.FC = () => {
                         controls
                         className="w-full rounded-md max-h-48"
                       />
+                    )}
+                    {/* Video Crop Settings - only show for new uploads */}
+                    {letterVideo && isNewVideo && (
+                      <div className="p-3 border rounded-md bg-muted/30 space-y-3">
+                        <div className="flex items-center gap-2 text-sm font-medium">
+                          <Scissors className="h-4 w-4" />
+                          Video Trim Settings
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <Label htmlFor="video-start" className="text-xs">
+                              Trim from start (seconds)
+                            </Label>
+                            <Input
+                              id="video-start"
+                              type="number"
+                              min="0"
+                              step="0.1"
+                              placeholder="0"
+                              value={letterVideoStartSecond}
+                              onChange={(e) => setLetterVideoStartSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="video-end" className="text-xs">
+                              Trim from end (seconds)
+                            </Label>
+                            <Input
+                              id="video-end"
+                              type="number"
+                              min="0"
+                              step="0.1"
+                              placeholder="0"
+                              value={letterVideoEndSecond}
+                              onChange={(e) => setLetterVideoEndSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Specify seconds to trim from the beginning and end of the video
+                        </p>
+                      </div>
                     )}
                   </div>
                 )}
