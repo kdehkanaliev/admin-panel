@@ -38,8 +38,12 @@ export const EditLetter: React.FC = () => {
   const [letter, setLetter] = useState('');
   const [letterSound, setLetterSound] = useState('');
   const [letterVideo, setLetterVideo] = useState('');
+  // Crop for new video upload
   const [letterVideoStartSecond, setLetterVideoStartSecond] = useState<number | ''>('');
   const [letterVideoEndSecond, setLetterVideoEndSecond] = useState<number | ''>('');
+  // Crop for existing video
+  const [existingVideoStartSecond, setExistingVideoStartSecond] = useState<number | ''>('');
+  const [existingVideoEndSecond, setExistingVideoEndSecond] = useState<number | ''>('');
   const [isNewVideo, setIsNewVideo] = useState(false);
   const [words, setWords] = useState<WordFormData[]>([{ ...emptyWord }]);
   const [isActive, setIsActive] = useState(true);
@@ -159,13 +163,22 @@ export const EditLetter: React.FC = () => {
         isActive: isActive,
       };
 
-      // Add video crop params if a new video is uploaded and crop values are set
+      // Add video crop params
       if (isNewVideo) {
+        // Crop for new video upload
         if (letterVideoStartSecond !== '' && letterVideoStartSecond > 0) {
           submitData.letter_video_start_second = letterVideoStartSecond;
         }
         if (letterVideoEndSecond !== '' && letterVideoEndSecond > 0) {
           submitData.letter_video_end_second = letterVideoEndSecond;
+        }
+      } else if (letterVideo) {
+        // Crop for existing video
+        if (existingVideoStartSecond !== '' && existingVideoStartSecond > 0) {
+          submitData.letter_video_start_second = existingVideoStartSecond;
+        }
+        if (existingVideoEndSecond !== '' && existingVideoEndSecond > 0) {
+          submitData.letter_video_end_second = existingVideoEndSecond;
         }
       }
 
@@ -277,12 +290,15 @@ export const EditLetter: React.FC = () => {
                         className="w-full rounded-md max-h-48"
                       />
                     )}
-                    {/* Video Crop Settings - only show for new uploads */}
-                    {letterVideo && isNewVideo && (
+                    {/* Video Crop Settings */}
+                    {letterVideo && (
                       <div className="p-3 border rounded-md bg-muted/30 space-y-3">
                         <div className="flex items-center gap-2 text-sm font-medium">
                           <Scissors className="h-4 w-4" />
                           Video Trim Settings
+                          {!isNewVideo && (
+                            <span className="text-xs text-muted-foreground">(existing video)</span>
+                          )}
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-1">
@@ -295,8 +311,15 @@ export const EditLetter: React.FC = () => {
                               min="0"
                               step="0.1"
                               placeholder="0"
-                              value={letterVideoStartSecond}
-                              onChange={(e) => setLetterVideoStartSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                              value={isNewVideo ? letterVideoStartSecond : existingVideoStartSecond}
+                              onChange={(e) => {
+                                const val = e.target.value ? parseFloat(e.target.value) : '';
+                                if (isNewVideo) {
+                                  setLetterVideoStartSecond(val);
+                                } else {
+                                  setExistingVideoStartSecond(val);
+                                }
+                              }}
                             />
                           </div>
                           <div className="space-y-1">
@@ -309,8 +332,15 @@ export const EditLetter: React.FC = () => {
                               min="0"
                               step="0.1"
                               placeholder="0"
-                              value={letterVideoEndSecond}
-                              onChange={(e) => setLetterVideoEndSecond(e.target.value ? parseFloat(e.target.value) : '')}
+                              value={isNewVideo ? letterVideoEndSecond : existingVideoEndSecond}
+                              onChange={(e) => {
+                                const val = e.target.value ? parseFloat(e.target.value) : '';
+                                if (isNewVideo) {
+                                  setLetterVideoEndSecond(val);
+                                } else {
+                                  setExistingVideoEndSecond(val);
+                                }
+                              }}
                             />
                           </div>
                         </div>
