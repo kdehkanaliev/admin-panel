@@ -8,8 +8,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ImageCropDialog } from '@/components/ImageCropDialog';
 import { Plus, Trash2, Image as ImageIcon } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export const Avatars: React.FC = () => {
+  const { user } = useAuth();
   const [avatars, setAvatars] = useState<Avatar[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,6 +23,7 @@ export const Avatars: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
+    pre_defined: false,
   });
   const [originalImage, setOriginalImage] = useState<string | null>(null);
   const [croppedImage, setCroppedImage] = useState<string | null>(null);
@@ -49,6 +53,7 @@ export const Avatars: React.FC = () => {
   const handleOpenDialog = () => {
     setFormData({
       name: '',
+      pre_defined: false,
     });
     setOriginalImage(null);
     setCroppedImage(null);
@@ -59,6 +64,7 @@ export const Avatars: React.FC = () => {
     setIsDialogOpen(false);
     setFormData({
       name: '',
+      pre_defined: false,
     });
     setOriginalImage(null);
     setCroppedImage(null);
@@ -98,10 +104,17 @@ export const Avatars: React.FC = () => {
 
     try {
       setIsSubmitting(true);
-      await api.avatars.create({
+      const avatarData: { name: string; imageUrl: string; pre_defined?: boolean } = {
         name: formData.name,
         imageUrl: croppedImage,
-      });
+      };
+
+      // Only include pre_defined if user is admin
+      if (user?.isAdmin) {
+        avatarData.pre_defined = formData.pre_defined;
+      }
+
+      await api.avatars.create(avatarData);
       handleCloseDialog();
       loadAvatars();
     } catch (err) {
@@ -170,7 +183,9 @@ export const Avatars: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle>All Avatars</CardTitle>
-          <CardDescription>A list of all available avatars</CardDescription>
+          <CardDescription>
+            System avatars are visible to all users. User avatars are only visible to their creator.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -178,6 +193,7 @@ export const Avatars: React.FC = () => {
               <TableRow>
                 <TableHead>Preview</TableHead>
                 <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -185,7 +201,7 @@ export const Avatars: React.FC = () => {
             <TableBody>
               {avatars.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
                     No avatars found. Upload your first avatar to get started.
                   </TableCell>
                 </TableRow>
@@ -209,6 +225,17 @@ export const Avatars: React.FC = () => {
                     <TableCell>
                       <span
                         className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                          avatar.pre_defined
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-purple-100 text-purple-700'
+                        }`}
+                      >
+                        {avatar.pre_defined ? 'System Avatar' : 'User Avatar'}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
                           avatar.isActive
                             ? 'bg-green-100 text-green-700'
                             : 'bg-gray-100 text-gray-700'
@@ -222,6 +249,8 @@ export const Avatars: React.FC = () => {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleDeleteClick(avatar)}
+                        disabled={!user?.isAdmin}
+                        title={!user?.isAdmin ? 'Admin only' : 'Delete avatar'}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
@@ -289,6 +318,23 @@ export const Avatars: React.FC = () => {
                 </div>
               )}
             </div>
+            {user?.isAdmin && (
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="pre_defined"
+                  checked={formData.pre_defined}
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, pre_defined: checked === true })
+                  }
+                />
+                <Label
+                  htmlFor="pre_defined"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                >
+                  System Avatar (visible to all users)
+                </Label>
+              </div>
+            )}
             <div className="flex gap-2 justify-end">
               <Button type="button" variant="outline" onClick={handleCloseDialog} disabled={isSubmitting}>
                 Cancel

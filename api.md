@@ -16,6 +16,9 @@ AWS_ACCESS_KEY_ID=your_aws_access_key_id
 AWS_SECRET_ACCESS_KEY=your_aws_secret_access_key
 AWS_REGION=us-east-1
 AWS_S3_BUCKET=your_s3_bucket_name
+
+# OpenAI API for Text-to-Speech (Word Builder game)
+OPENAI_API_KEY=your_openai_api_key
 ```
 
 **Required for Course Video Uploads:**
@@ -23,6 +26,9 @@ AWS_S3_BUCKET=your_s3_bucket_name
 - `AWS_SECRET_ACCESS_KEY`: Your AWS secret access key
 - `AWS_REGION`: AWS region where your S3 bucket is located
 - `AWS_S3_BUCKET`: Name of your S3 bucket for storing course media
+
+**Required for Word Builder TTS:**
+- `OPENAI_API_KEY`: Your OpenAI API key for generating word pronunciation audio
 
 ---
 
@@ -144,6 +150,8 @@ GET /api/avatars
 Authorization: Bearer <token>
 ```
 
+**Note:** This endpoint returns avatars that are either pre-defined (system avatars) or created by the requesting user. Users will not see avatars uploaded by other users unless they are marked as pre-defined.
+
 **Response:**
 ```json
 {
@@ -155,6 +163,8 @@ Authorization: Bearer <token>
       "name": "Cool Cat",
       "imageUrl": "https://bucket.s3.amazonaws.com/avatars/cool-cat.png",
       "isActive": true,
+      "pre_defined": true,
+      "createdBy": "user_id",
       "createdAt": "...",
       "updatedAt": "..."
     }
@@ -177,6 +187,8 @@ Authorization: Bearer <token>
     "name": "Cool Cat",
     "imageUrl": "https://bucket.s3.amazonaws.com/avatars/cool-cat.png",
     "isActive": true,
+    "pre_defined": true,
+    "createdBy": "user_id",
     "createdAt": "...",
     "updatedAt": "..."
   }
@@ -191,11 +203,21 @@ Content-Type: application/json
 
 {
   "name": "Cool Cat",
-  "imageUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA..."
+  "imageUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...",
+  "pre_defined": false
 }
 ```
 
-**Note:** The `imageUrl` field accepts either a base64 encoded image (will be uploaded to S3) or a direct S3 URL. Any authenticated user can upload avatars.
+**Parameters:**
+- `name` (required): Name of the avatar
+- `imageUrl` (required): Base64 encoded image (will be uploaded to S3) or a direct S3 URL
+- `pre_defined` (optional, default: `false`): Set to `true` to mark as a system avatar. **Admin only** - non-admin users will receive a 403 error if they try to set this to `true`
+
+**Notes:**
+- Any authenticated user can upload avatars
+- The `createdBy` field is automatically set to the requesting user
+- Only admins can create pre-defined avatars by setting `pre_defined: true`
+- Pre-defined avatars are visible to all users, while regular avatars are only visible to their creator
 
 **Response:**
 ```json
@@ -206,6 +228,8 @@ Content-Type: application/json
     "name": "Cool Cat",
     "imageUrl": "https://bucket.s3.amazonaws.com/avatars/...",
     "isActive": true,
+    "pre_defined": false,
+    "createdBy": "user_id",
     "createdAt": "...",
     "updatedAt": "..."
   }
@@ -835,6 +859,83 @@ User draws letter correctly (drawing data stored, validation on frontend).
 
 ### 4. Word Builder
 Drag and drop letters to form correct word.
+
+**Simplified Creation:** Admin only needs to provide the word(s) - the system automatically:
+- Splits words into individual letters
+- Maps letter audio from pre-defined letter sounds (A-Z)
+- Generates word pronunciation audio using OpenAI TTS and uploads to S3
+- Auto-generates the `correctAnswer` structure
+
+**Create Word Builder Game (Admin Only):**
+```http
+POST /api/games
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Build the Word: CAT",
+  "type": "word_builder",
+  "level": 1,
+  "difficulty": "easy",
+  "content": {
+    "words": [
+      { "word": "CAT" },
+      { "word": "DOG" }
+    ]
+  },
+  "points": 10
+}
+```
+
+**Auto-Generated Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "...",
+    "name": "Build the Word: CAT",
+    "type": "word_builder",
+    "level": 1,
+    "difficulty": "easy",
+    "content": {
+      "words": [
+        {
+          "word": "CAT",
+          "word_audio": "https://bucket.s3.amazonaws.com/games/word_builder/audio/abc123.mp3",
+          "letters": [
+            { "letter": "C", "letter_audio": "https://bucket.s3.amazonaws.com/letters/audio/xxx.mp3" },
+            { "letter": "A", "letter_audio": "https://bucket.s3.amazonaws.com/letters/audio/yyy.mp3" },
+            { "letter": "T", "letter_audio": "https://bucket.s3.amazonaws.com/letters/audio/zzz.mp3" }
+          ]
+        },
+        {
+          "word": "DOG",
+          "word_audio": "https://bucket.s3.amazonaws.com/games/word_builder/audio/def456.mp3",
+          "letters": [
+            { "letter": "D", "letter_audio": "https://bucket.s3.amazonaws.com/letters/audio/..." },
+            { "letter": "O", "letter_audio": "https://bucket.s3.amazonaws.com/letters/audio/..." },
+            { "letter": "G", "letter_audio": "https://bucket.s3.amazonaws.com/letters/audio/..." }
+          ]
+        }
+      ]
+    },
+    "correctAnswer": {
+      "words": [
+        { "word": "CAT", "order": ["C", "A", "T"] },
+        { "word": "DOG", "order": ["D", "O", "G"] }
+      ]
+    },
+    "points": 10,
+    "isActive": true
+  }
+}
+```
+
+**Note:**
+- Word audio is generated using OpenAI TTS API (requires `OPENAI_API_KEY` in environment)
+- Letter audio URLs are mapped from pre-defined letter sounds (A-Z only)
+- Words are automatically converted to uppercase
+- When `random: true`, letters within each word are shuffled on fetch
 
 ### 5. Shadow Match
 Match objects with their shadows.

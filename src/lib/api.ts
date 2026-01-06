@@ -149,6 +149,8 @@ export interface Avatar {
   name: string;
   imageUrl: string;
   isActive: boolean;
+  pre_defined: boolean;
+  createdBy: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -441,7 +443,7 @@ export const api = {
       };
     },
 
-    create: async (avatarData: { name: string; imageUrl: string }): Promise<Avatar> => {
+    create: async (avatarData: { name: string; imageUrl: string; pre_defined?: boolean }): Promise<Avatar> => {
       const response = await fetch(`${API_BASE_URL}/avatars`, {
         method: 'POST',
         headers: {
