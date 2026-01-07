@@ -17,6 +17,9 @@ import { Avatars } from '@/pages/Avatars';
 import { Letters } from '@/pages/Letters';
 import { CreateLetter } from '@/pages/CreateLetter';
 import { EditLetter } from '@/pages/EditLetter';
+import { Tasks } from '@/pages/Tasks';
+import { CreateTask } from '@/pages/CreateTask';
+import { EditTask } from '@/pages/EditTask';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -158,6 +161,30 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <EditLetter />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tasks"
+        element={
+          <ProtectedRoute>
+            <Tasks />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tasks/create"
+        element={
+          <ProtectedRoute>
+            <CreateTask />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tasks/edit/:id"
+        element={
+          <ProtectedRoute>
+            <EditTask />
           </ProtectedRoute>
         }
       />

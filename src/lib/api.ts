@@ -174,6 +174,36 @@ export interface Letter {
   updatedAt: string;
 }
 
+// Task Types
+export interface TaskWord {
+  word: string;
+  audio: string;
+  order: number;
+}
+
+export interface Task {
+  _id: string;
+  type: 'assemble_sentence';
+  title: string;
+  description: string;
+  level: number;
+  difficulty: 'easy' | 'medium' | 'hard';
+  resultSentence: string;
+  finalSentenceAudio: string;
+  words: TaskWord[];
+  correctSequence: number[];
+  video?: string;
+  audio?: string;
+  points?: number;
+  timeLimit?: number;
+  relatedLetters?: string[];
+  relatedCourse?: string;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // API Client
 export const api = {
   // Auth
@@ -529,6 +559,71 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/letters/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Tasks
+  tasks: {
+    getAll: async (params?: { level?: number; difficulty?: string; shuffle?: boolean }): Promise<Task[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.level) queryParams.append('level', params.level.toString());
+      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
+      if (params?.shuffle !== undefined) queryParams.append('shuffle', params.shuffle.toString());
+
+      const response = await fetch(`${API_BASE_URL}/tasks?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      const tasks = await handleResponse<Task[]>(response);
+      return tasks.map(task => ({
+        ...task,
+        _id: task._id || (task as any).id,
+      }));
+    },
+
+    getById: async (id: string, params?: { shuffle?: boolean }): Promise<Task> => {
+      const queryParams = new URLSearchParams();
+      if (params?.shuffle !== undefined) queryParams.append('shuffle', params.shuffle.toString());
+
+      const response = await fetch(`${API_BASE_URL}/tasks/${id}?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      const task = await handleResponse<Task>(response);
+      return {
+        ...task,
+        _id: task._id || (task as any).id,
+      };
+    },
+
+    create: async (taskData: Omit<Task, '_id' | 'createdAt' | 'updatedAt' | 'createdBy'>): Promise<Task> => {
+      const response = await fetch(`${API_BASE_URL}/tasks`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(taskData),
+      });
+      return handleResponse<Task>(response);
+    },
+
+    update: async (id: string, taskData: Partial<Task>): Promise<Task> => {
+      const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(taskData),
+      });
+      return handleResponse<Task>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader(),
       });

@@ -10,6 +10,7 @@ import {
   LogOut,
   User,
   Type,
+  ListTodo,
 } from "lucide-react";
 import logo from "@/assets/logo.png";
 
@@ -27,6 +28,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: "Games", href: "/games/types", icon: Gamepad2 },
     { name: "Courses", href: "/courses", icon: BookOpen },
     { name: "Letters", href: "/letters", icon: Type },
+    { name: "Tasks", href: "/tasks", icon: ListTodo },
     { name: "Avatars", href: "/avatars", icon: User },
   ];
 
