@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/select';
 import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Eye, Scissors } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
 import { GameSelector } from '@/components/GameSelector';
+import { TaskSelector } from '@/components/TaskSelector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export const CreateCourse: React.FC = () => {
@@ -57,6 +58,7 @@ export const CreateCourse: React.FC = () => {
   // 'current' means editing tests for currentVideo, number means editing for courseVideos[index]
   const [editingTestsForVideo, setEditingTestsForVideo] = useState<number | 'current' | null>(null);
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [previewVideoIndex, setPreviewVideoIndex] = useState<number | null>(null);
 
   // Debounced handlers for video title and description
@@ -297,6 +299,11 @@ export const CreateCourse: React.FC = () => {
       // Add games if any selected
       if (selectedGameIds.length > 0) {
         formDataToSend.append('games', JSON.stringify(selectedGameIds));
+      }
+
+      // Add tasks if any selected
+      if (selectedTaskIds.length > 0) {
+        formDataToSend.append('tasks', JSON.stringify(selectedTaskIds));
       }
 
       // Add files
@@ -757,6 +764,11 @@ export const CreateCourse: React.FC = () => {
           onChange={setSelectedGameIds}
         />
 
+        <TaskSelector
+          selectedTaskIds={selectedTaskIds}
+          onChange={setSelectedTaskIds}
+        />
+
         <div className="flex gap-2 justify-end">
           <Button type="button" variant="outline" onClick={() => navigate('/courses')}>
             Cancel
@@ -828,12 +840,12 @@ export const CreateCourse: React.FC = () => {
                 />
               )}
               {courseVideos[previewVideoIndex]?.tests &&
-               courseVideos[previewVideoIndex].tests.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {courseVideos[previewVideoIndex].tests.length} quiz
-                  {courseVideos[previewVideoIndex].tests.length !== 1 ? 'zes' : ''} attached
-                </p>
-              )}
+                courseVideos[previewVideoIndex].tests.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {courseVideos[previewVideoIndex].tests.length} quiz
+                    {courseVideos[previewVideoIndex].tests.length !== 1 ? 'zes' : ''} attached
+                  </p>
+                )}
             </div>
             <div className="flex justify-end mt-4">
               <Button onClick={() => setPreviewVideoIndex(null)}>Close</Button>

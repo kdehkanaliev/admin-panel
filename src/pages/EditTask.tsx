@@ -99,6 +99,14 @@ export const EditTask: React.FC = () => {
     try {
       setIsLoading(true);
       const task = await api.tasks.getById(id);
+      console.log("task", JSON.stringify(task))
+
+      // Extract course ID if relatedCourse is populated
+      const relatedCourseId = task.relatedCourse
+        ? (typeof task.relatedCourse === 'string'
+          ? task.relatedCourse
+          : (task.relatedCourse as any)._id || (task.relatedCourse as any).id)
+        : undefined;
 
       if (task.type === 'assemble_sentence') {
         setFormData({
@@ -115,7 +123,7 @@ export const EditTask: React.FC = () => {
           points: task.points,
           timeLimit: task.timeLimit,
           relatedLetters: task.relatedLetters,
-          relatedCourse: task.relatedCourse,
+          relatedCourse: relatedCourseId,
           isActive: task.isActive,
         });
       } else if (task.type === 'fill_in_gaps') {
@@ -133,7 +141,7 @@ export const EditTask: React.FC = () => {
           points: task.points,
           timeLimit: task.timeLimit,
           relatedLetters: task.relatedLetters,
-          relatedCourse: task.relatedCourse,
+          relatedCourse: relatedCourseId,
           isActive: task.isActive,
         });
       }
@@ -551,97 +559,96 @@ export const EditTask: React.FC = () => {
 
             {/* Words Section - Enhanced UX */}
             <Card>
-          <CardHeader>
-            <CardTitle>Words (Drag to Reorder)</CardTitle>
-            <CardDescription>
-              Arrange words in the correct order. Students will see them shuffled.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
-              {(formData.words || []).map((word, index) => (
-                <div
-                  key={index}
-                  draggable
-                  onDragStart={() => handleDragStart(index)}
-                  onDragOver={(e) => handleDragOver(e, index)}
-                  onDragEnd={handleDragEnd}
-                  className={`flex items-start gap-3 p-4 border rounded-lg transition-all ${
-                    draggedIndex === index
-                      ? 'opacity-50 border-dashed'
-                      : 'hover:border-primary hover:shadow-sm'
-                  }`}
-                >
-                  <div className="flex flex-col items-center gap-1 pt-2">
-                    <GripVertical className="h-5 w-5 text-muted-foreground cursor-move" />
-                    <Badge variant="secondary" className="text-xs">
-                      {index + 1}
-                    </Badge>
-                  </div>
+              <CardHeader>
+                <CardTitle>Words (Drag to Reorder)</CardTitle>
+                <CardDescription>
+                  Arrange words in the correct order. Students will see them shuffled.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
+                  {(formData.words || []).map((word, index) => (
+                    <div
+                      key={index}
+                      draggable
+                      onDragStart={() => handleDragStart(index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      className={`flex items-start gap-3 p-4 border rounded-lg transition-all ${draggedIndex === index
+                        ? 'opacity-50 border-dashed'
+                        : 'hover:border-primary hover:shadow-sm'
+                        }`}
+                    >
+                      <div className="flex flex-col items-center gap-1 pt-2">
+                        <GripVertical className="h-5 w-5 text-muted-foreground cursor-move" />
+                        <Badge variant="secondary" className="text-xs">
+                          {index + 1}
+                        </Badge>
+                      </div>
 
-                  <div className="flex-1 space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label className="text-xs">Word Text *</Label>
-                        <Input
-                          value={word.word}
-                          onChange={(e) => handleWordChange(index, 'word', e.target.value)}
-                          placeholder="Enter word..."
-                          className="h-9"
-                        />
+                      <div className="flex-1 space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Word Text *</Label>
+                            <Input
+                              value={word.word}
+                              onChange={(e) => handleWordChange(index, 'word', e.target.value)}
+                              placeholder="Enter word..."
+                              className="h-9"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Word Audio</Label>
+                            <FileUpload
+                              value={word.audio}
+                              onChange={(base64) => handleWordChange(index, 'audio', base64)}
+                              accept="audio/*"
+                              label={word.audio ? 'Change audio' : 'Upload audio'}
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Word Audio</Label>
-                        <FileUpload
-                          value={word.audio}
-                          onChange={(base64) => handleWordChange(index, 'audio', base64)}
-                          accept="audio/*"
-                          label={word.audio ? 'Change audio' : 'Upload audio'}
-                        />
+
+                      <div className="flex flex-col gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => moveWord(index, 'up')}
+                          disabled={index === 0}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => moveWord(index, 'down')}
+                          disabled={index === (formData.words || []).length - 1}
+                        >
+                          ↓
+                        </Button>
                       </div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveWord(index)}
+                        disabled={(formData.words || []).length === 1}
+                      >
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
                     </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => moveWord(index, 'up')}
-                      disabled={index === 0}
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => moveWord(index, 'down')}
-                      disabled={index === (formData.words || []).length - 1}
-                    >
-                      ↓
-                    </Button>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRemoveWord(index)}
-                    disabled={(formData.words || []).length === 1}
-                  >
-                    <Trash2 className="h-4 w-4 text-red-500" />
-                  </Button>
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            <Button type="button" variant="outline" onClick={handleAddWord} className="w-full">
-              <Plus className="mr-2 h-4 w-4" />
-              Add Word
-            </Button>
-          </CardContent>
-        </Card>
+                <Button type="button" variant="outline" onClick={handleAddWord} className="w-full">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Word
+                </Button>
+              </CardContent>
+            </Card>
           </>
         )}
 
@@ -833,9 +840,14 @@ export const EditTask: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle>Related Content</CardTitle>
-            <CardDescription>Link this task to courses or letters</CardDescription>
+            <CardDescription>Link this task to a course</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-md">
+              <p className="text-sm text-blue-800">
+                <strong>ℹ️ Automatic Sync:</strong> Changing the course will automatically update both this task and the course's task list. Removing the course will remove this task from that course.
+              </p>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="relatedCourse">Related Course</Label>
               <Select

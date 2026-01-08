@@ -141,6 +141,8 @@ export interface Course {
   createdAt: string;
   updatedAt: string;
   title_text_image: string;
+  background_image?: string;
+  tasks?: string[];
 }
 
 // Avatar Types

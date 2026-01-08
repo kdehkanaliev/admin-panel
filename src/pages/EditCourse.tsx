@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/select';
 import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Pencil, X, Check, Video, Eye, Scissors } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
 import { GameSelector } from '@/components/GameSelector';
+import { TaskSelector } from '@/components/TaskSelector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export const EditCourse: React.FC = () => {
@@ -76,6 +77,7 @@ export const EditCourse: React.FC = () => {
   // Track crop data for replacement videos (keyed by video_url)
   const [replacementVideoCropData, setReplacementVideoCropData] = useState<Map<string, { startSecond: number | ''; endSecond: number | '' }>>(new Map());
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [previewVideoIndex, setPreviewVideoIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -89,6 +91,7 @@ export const EditCourse: React.FC = () => {
       setIsLoading(true);
       setError('');
       const course = await api.courses.getById(courseId);
+      console.log(JSON.stringify(course))
 
       setFormData({
         title: course.title,
@@ -117,6 +120,15 @@ export const EditCourse: React.FC = () => {
 
       setCourseVideos(normalizedVideos);
       setSelectedGameIds(course.games || []);
+
+      // Extract task IDs - backend returns full task objects when populated
+      const taskIds = (course.tasks || []).map((task: any) => {
+        // If it's a string, it's already an ID
+        if (typeof task === 'string') return task;
+        // If it's an object, extract the ID
+        return task._id || task.id;
+      }).filter(Boolean);
+      setSelectedTaskIds(taskIds);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -464,9 +476,10 @@ export const EditCourse: React.FC = () => {
       formDataToSend.append('isActive', formData.isActive.toString());
 
       // Add games
-      if (selectedGameIds.length > 0) {
-        formDataToSend.append('games', JSON.stringify(selectedGameIds));
-      }
+      formDataToSend.append('games', JSON.stringify(selectedGameIds));
+
+      // Add tasks (always send, even if empty, to allow removal)
+      formDataToSend.append('tasks', JSON.stringify(selectedTaskIds));
 
       // Add files only if they were changed
       if (thumbnailFile) {
@@ -1215,6 +1228,11 @@ export const EditCourse: React.FC = () => {
           onChange={setSelectedGameIds}
         />
 
+        <TaskSelector
+          selectedTaskIds={selectedTaskIds}
+          onChange={setSelectedTaskIds}
+        />
+
         <div className="flex gap-2 justify-end">
           <Button type="button" variant="outline" onClick={() => navigate('/courses')}>
             Cancel
@@ -1304,12 +1322,12 @@ export const EditCourse: React.FC = () => {
                 return null;
               })()}
               {courseVideos[previewVideoIndex].tests &&
-               courseVideos[previewVideoIndex].tests.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {courseVideos[previewVideoIndex].tests.length} quiz
-                  {courseVideos[previewVideoIndex].tests.length !== 1 ? 'zes' : ''} attached
-                </p>
-              )}
+                courseVideos[previewVideoIndex].tests.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {courseVideos[previewVideoIndex].tests.length} quiz
+                    {courseVideos[previewVideoIndex].tests.length !== 1 ? 'zes' : ''} attached
+                  </p>
+                )}
             </div>
             <div className="flex justify-end mt-4">
               <Button onClick={() => setPreviewVideoIndex(null)}>Close</Button>

@@ -535,11 +535,10 @@ export const CreateTask: React.FC = () => {
                       onDragStart={() => handleDragStart(index)}
                       onDragOver={(e) => handleDragOver(e, index)}
                       onDragEnd={handleDragEnd}
-                      className={`flex items-start gap-3 p-4 border rounded-lg transition-all ${
-                        draggedIndex === index
+                      className={`flex items-start gap-3 p-4 border rounded-lg transition-all ${draggedIndex === index
                           ? 'opacity-50 border-dashed'
                           : 'hover:border-primary hover:shadow-sm'
-                      }`}
+                        }`}
                     >
                       <div className="flex flex-col items-center gap-1 pt-2">
                         <GripVertical className="h-5 w-5 text-muted-foreground cursor-move" />
@@ -802,9 +801,14 @@ export const CreateTask: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle>Related Content</CardTitle>
-            <CardDescription>Link this task to courses or letters</CardDescription>
+            <CardDescription>Link this task to a course</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-md">
+              <p className="text-sm text-blue-800">
+                <strong>ℹ️ Automatic Sync:</strong> When you select a course, this task will automatically be added to that course's task list.
+              </p>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="relatedCourse">Related Course</Label>
               <Select
