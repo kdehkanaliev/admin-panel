@@ -181,17 +181,33 @@ export interface TaskWord {
   order: number;
 }
 
+export interface TaskGap {
+  order: number;
+  audio: string;
+  options: string[];
+  correctAnswerIndex: number;
+}
+
 export interface Task {
   _id: string;
-  type: 'assemble_sentence';
+  type: 'assemble_sentence' | 'fill_in_gaps';
   title: string;
   description: string;
   level: number;
   difficulty: 'easy' | 'medium' | 'hard';
-  resultSentence: string;
-  finalSentenceAudio: string;
-  words: TaskWord[];
-  correctSequence: number[];
+
+  // Fields for assemble_sentence type
+  resultSentence?: string;
+  finalSentenceAudio?: string;
+  words?: TaskWord[];
+  correctSequence?: number[];
+
+  // Fields for fill_in_gaps type
+  sentence?: string;
+  sentenceAudio?: string;
+  gaps?: TaskGap[];
+
+  // Common optional fields
   video?: string;
   audio?: string;
   points?: number;
@@ -568,8 +584,9 @@ export const api = {
 
   // Tasks
   tasks: {
-    getAll: async (params?: { level?: number; difficulty?: string; shuffle?: boolean }): Promise<Task[]> => {
+    getAll: async (params?: { type?: string; level?: number; difficulty?: string; shuffle?: boolean }): Promise<Task[]> => {
       const queryParams = new URLSearchParams();
+      if (params?.type) queryParams.append('type', params.type);
       if (params?.level) queryParams.append('level', params.level.toString());
       if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
       if (params?.shuffle !== undefined) queryParams.append('shuffle', params.shuffle.toString());

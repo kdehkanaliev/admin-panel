@@ -112,10 +112,10 @@ export const Tasks: React.FC = () => {
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Level</TableHead>
                 <TableHead>Difficulty</TableHead>
-                <TableHead>Result Sentence</TableHead>
-                <TableHead>Words</TableHead>
+                <TableHead>Content</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -131,6 +131,11 @@ export const Tasks: React.FC = () => {
                 tasks.map((task) => (
                   <TableRow key={task._id}>
                     <TableCell className="font-medium">{task.title}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">
+                        {task.type === 'assemble_sentence' ? 'Assemble' : 'Fill Gaps'}
+                      </Badge>
+                    </TableCell>
                     <TableCell>{task.level}</TableCell>
                     <TableCell>
                       <Badge className={getDifficultyColor(task.difficulty)}>
@@ -138,9 +143,8 @@ export const Tasks: React.FC = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="max-w-xs truncate">
-                      {task.resultSentence}
+                      {task.type === 'assemble_sentence' ? task.resultSentence : task.sentence}
                     </TableCell>
-                    <TableCell>{task.words.length} words</TableCell>
                     <TableCell>
                       <Badge variant={task.isActive ? 'default' : 'secondary'}>
                         {task.isActive ? 'Active' : 'Inactive'}
@@ -243,30 +247,60 @@ export const Tasks: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <p className="text-sm font-semibold mb-2">Result Sentence</p>
-                <p className="text-lg font-medium">{previewTask.resultSentence}</p>
-              </div>
+              {previewTask.type === 'assemble_sentence' && (
+                <>
+                  <div>
+                    <p className="text-sm font-semibold mb-2">Result Sentence</p>
+                    <p className="text-lg font-medium">{previewTask.resultSentence}</p>
+                  </div>
 
-              <div>
-                <p className="text-sm font-semibold mb-2">Words (in order)</p>
-                <div className="flex flex-wrap gap-2">
-                  {previewTask.words
-                    .sort((a, b) => a.order - b.order)
-                    .map((word, index) => (
-                      <Badge key={index} variant="outline">
-                        {word.order + 1}. {word.word}
-                      </Badge>
-                    ))}
-                </div>
-              </div>
+                  <div>
+                    <p className="text-sm font-semibold mb-2">Words (in order)</p>
+                    <div className="flex flex-wrap gap-2">
+                      {previewTask.words
+                        ?.sort((a, b) => a.order - b.order)
+                        .map((word, index) => (
+                          <Badge key={index} variant="outline">
+                            {word.order + 1}. {word.word}
+                          </Badge>
+                        ))}
+                    </div>
+                  </div>
 
-              <div>
-                <p className="text-sm font-semibold mb-2">Correct Sequence</p>
-                <p className="text-sm text-muted-foreground">
-                  {previewTask.correctSequence.join(' → ')}
-                </p>
-              </div>
+                  <div>
+                    <p className="text-sm font-semibold mb-2">Correct Sequence</p>
+                    <p className="text-sm text-muted-foreground">
+                      {previewTask.correctSequence?.join(' → ')}
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {previewTask.type === 'fill_in_gaps' && (
+                <>
+                  <div>
+                    <p className="text-sm font-semibold mb-2">Complete Sentence</p>
+                    <p className="text-lg font-medium">{previewTask.sentence}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-semibold mb-2">Gaps ({previewTask.gaps?.length})</p>
+                    <div className="space-y-2">
+                      {previewTask.gaps?.map((gap, index) => (
+                        <div key={index} className="p-2 bg-muted rounded">
+                          <p className="text-sm font-medium">Position {gap.order}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Options: {gap.options.join(', ')}
+                          </p>
+                          <p className="text-xs text-green-600">
+                            Correct: {gap.options[gap.correctAnswerIndex]}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </DialogContent>

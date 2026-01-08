@@ -25,15 +25,31 @@ interface WordFormData {
   order: number;
 }
 
+interface GapFormData {
+  order: number;
+  audio: string;
+  options: string[];
+  correctAnswerIndex: number;
+}
+
 interface TaskFormData {
-  type: 'assemble_sentence';
+  type: 'assemble_sentence' | 'fill_in_gaps';
   title: string;
   description: string;
   level: number;
   difficulty: 'easy' | 'medium' | 'hard';
-  resultSentence: string;
-  finalSentenceAudio: string;
-  words: WordFormData[];
+
+  // Assemble sentence fields
+  resultSentence?: string;
+  finalSentenceAudio?: string;
+  words?: WordFormData[];
+
+  // Fill in gaps fields
+  sentence?: string;
+  sentenceAudio?: string;
+  gaps?: GapFormData[];
+
+  // Common fields
   video?: string;
   audio?: string;
   points?: number;
@@ -44,6 +60,7 @@ interface TaskFormData {
 }
 
 const emptyWord: WordFormData = { word: '', audio: '', order: 0 };
+const emptyGap: GapFormData = { order: 1, audio: '', options: ['', ''], correctAnswerIndex: 0 };
 
 export const EditTask: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -82,23 +99,44 @@ export const EditTask: React.FC = () => {
     try {
       setIsLoading(true);
       const task = await api.tasks.getById(id);
-      setFormData({
-        type: task.type,
-        title: task.title,
-        description: task.description,
-        level: task.level,
-        difficulty: task.difficulty,
-        resultSentence: task.resultSentence,
-        finalSentenceAudio: task.finalSentenceAudio,
-        words: task.words.sort((a, b) => a.order - b.order),
-        video: task.video,
-        audio: task.audio,
-        points: task.points,
-        timeLimit: task.timeLimit,
-        relatedLetters: task.relatedLetters,
-        relatedCourse: task.relatedCourse,
-        isActive: task.isActive,
-      });
+
+      if (task.type === 'assemble_sentence') {
+        setFormData({
+          type: task.type,
+          title: task.title,
+          description: task.description,
+          level: task.level,
+          difficulty: task.difficulty,
+          resultSentence: task.resultSentence || '',
+          finalSentenceAudio: task.finalSentenceAudio || '',
+          words: task.words?.sort((a, b) => a.order - b.order) || [{ ...emptyWord }],
+          video: task.video,
+          audio: task.audio,
+          points: task.points,
+          timeLimit: task.timeLimit,
+          relatedLetters: task.relatedLetters,
+          relatedCourse: task.relatedCourse,
+          isActive: task.isActive,
+        });
+      } else if (task.type === 'fill_in_gaps') {
+        setFormData({
+          type: task.type,
+          title: task.title,
+          description: task.description,
+          level: task.level,
+          difficulty: task.difficulty,
+          sentence: task.sentence || '',
+          sentenceAudio: task.sentenceAudio || '',
+          gaps: task.gaps?.sort((a, b) => a.order - b.order) || [{ ...emptyGap }],
+          video: task.video,
+          audio: task.audio,
+          points: task.points,
+          timeLimit: task.timeLimit,
+          relatedLetters: task.relatedLetters,
+          relatedCourse: task.relatedCourse,
+          isActive: task.isActive,
+        });
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -120,20 +158,23 @@ export const EditTask: React.FC = () => {
   };
 
   const handleAddWord = () => {
+    const currentWords = formData.words || [];
     setFormData({
       ...formData,
-      words: [...formData.words, { ...emptyWord, order: formData.words.length }],
+      words: [...currentWords, { ...emptyWord, order: currentWords.length }],
     });
   };
 
   const handleRemoveWord = (index: number) => {
-    const newWords = formData.words.filter((_, i) => i !== index);
+    const currentWords = formData.words || [];
+    const newWords = currentWords.filter((_, i) => i !== index);
     const reorderedWords = newWords.map((word, i) => ({ ...word, order: i }));
     setFormData({ ...formData, words: reorderedWords });
   };
 
   const handleWordChange = (index: number, field: keyof WordFormData, value: string | number) => {
-    const newWords = [...formData.words];
+    const currentWords = formData.words || [];
+    const newWords = [...currentWords];
     newWords[index] = { ...newWords[index], [field]: value };
     setFormData({ ...formData, words: newWords });
   };
@@ -146,7 +187,8 @@ export const EditTask: React.FC = () => {
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === index) return;
 
-    const newWords = [...formData.words];
+    const currentWords = formData.words || [];
+    const newWords = [...currentWords];
     const draggedWord = newWords[draggedIndex];
     newWords.splice(draggedIndex, 1);
     newWords.splice(index, 0, draggedWord);
@@ -161,48 +203,152 @@ export const EditTask: React.FC = () => {
   };
 
   const moveWord = (index: number, direction: 'up' | 'down') => {
+    const currentWords = formData.words || [];
     const newIndex = direction === 'up' ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= formData.words.length) return;
+    if (newIndex < 0 || newIndex >= currentWords.length) return;
 
-    const newWords = [...formData.words];
+    const newWords = [...currentWords];
     [newWords[index], newWords[newIndex]] = [newWords[newIndex], newWords[index]];
 
     const reorderedWords = newWords.map((word, i) => ({ ...word, order: i }));
     setFormData({ ...formData, words: reorderedWords });
   };
 
+  // Fill in Gaps handlers
+  const handleAddGap = () => {
+    const maxOrder = Math.max(0, ...(formData.gaps || []).map(g => g.order));
+    setFormData({
+      ...formData,
+      gaps: [...(formData.gaps || []), { ...emptyGap, order: maxOrder + 1 }],
+    });
+  };
+
+  const handleRemoveGap = (index: number) => {
+    const newGaps = (formData.gaps || []).filter((_, i) => i !== index);
+    setFormData({ ...formData, gaps: newGaps });
+  };
+
+  const handleGapChange = (index: number, field: keyof GapFormData, value: any) => {
+    const newGaps = [...(formData.gaps || [])];
+    newGaps[index] = { ...newGaps[index], [field]: value };
+    setFormData({ ...formData, gaps: newGaps });
+  };
+
+  const handleAddOption = (gapIndex: number) => {
+    const newGaps = [...(formData.gaps || [])];
+    newGaps[gapIndex] = {
+      ...newGaps[gapIndex],
+      options: [...newGaps[gapIndex].options, ''],
+    };
+    setFormData({ ...formData, gaps: newGaps });
+  };
+
+  const handleRemoveOption = (gapIndex: number, optionIndex: number) => {
+    const newGaps = [...(formData.gaps || [])];
+    const newOptions = newGaps[gapIndex].options.filter((_, i) => i !== optionIndex);
+    newGaps[gapIndex] = {
+      ...newGaps[gapIndex],
+      options: newOptions,
+      correctAnswerIndex: newGaps[gapIndex].correctAnswerIndex >= newOptions.length ? 0 : newGaps[gapIndex].correctAnswerIndex,
+    };
+    setFormData({ ...formData, gaps: newGaps });
+  };
+
+  const handleOptionChange = (gapIndex: number, optionIndex: number, value: string) => {
+    const newGaps = [...(formData.gaps || [])];
+    const newOptions = [...newGaps[gapIndex].options];
+    newOptions[optionIndex] = value;
+    newGaps[gapIndex] = { ...newGaps[gapIndex], options: newOptions };
+    setFormData({ ...formData, gaps: newGaps });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
+    // Common validation
     if (!formData.title.trim()) {
       setError('Title is required');
       return;
     }
-    if (!formData.resultSentence.trim()) {
-      setError('Result sentence is required');
-      return;
-    }
-    if (formData.words.length === 0) {
-      setError('At least one word is required');
-      return;
-    }
-    if (formData.words.some(w => !w.word.trim())) {
-      setError('All words must have text');
-      return;
+
+    // Type-specific validation
+    if (formData.type === 'assemble_sentence') {
+      if (!formData.resultSentence?.trim()) {
+        setError('Result sentence is required');
+        return;
+      }
+      const currentWords = formData.words || [];
+      if (currentWords.length === 0) {
+        setError('At least one word is required');
+        return;
+      }
+      if (currentWords.some(w => !w.word.trim())) {
+        setError('All words must have text');
+        return;
+      }
+    } else if (formData.type === 'fill_in_gaps') {
+      if (!formData.sentence?.trim()) {
+        setError('Sentence is required');
+        return;
+      }
+      if (!formData.gaps || formData.gaps.length === 0) {
+        setError('At least one gap is required');
+        return;
+      }
+      if (formData.gaps.some(g => g.options.length < 2)) {
+        setError('Each gap must have at least 2 options');
+        return;
+      }
+      if (formData.gaps.some(g => g.options.some(opt => !opt.trim()))) {
+        setError('All options must have text');
+        return;
+      }
+
+      // Validate gap orders
+      const sentenceWords = formData.sentence.trim().split(/\s+/);
+      const invalidGaps = formData.gaps.filter(g => g.order < 1 || g.order > sentenceWords.length);
+      if (invalidGaps.length > 0) {
+        setError(`Gap orders must be between 1 and ${sentenceWords.length} (sentence word count)`);
+        return;
+      }
     }
 
     try {
       setIsSubmitting(true);
 
-      const correctSequence = formData.words.map((_, index) => index);
-
-      const taskData = {
-        ...formData,
-        correctSequence,
+      let taskData: any = {
+        type: formData.type,
+        title: formData.title,
+        description: formData.description,
+        level: formData.level,
+        difficulty: formData.difficulty,
+        video: formData.video,
+        audio: formData.audio,
         points: formData.points || 10,
         timeLimit: formData.timeLimit || 60,
+        relatedLetters: formData.relatedLetters,
+        relatedCourse: formData.relatedCourse,
+        isActive: formData.isActive,
       };
+
+      if (formData.type === 'assemble_sentence') {
+        const correctSequence = (formData.words || []).map((_, index) => index);
+        taskData = {
+          ...taskData,
+          resultSentence: formData.resultSentence,
+          finalSentenceAudio: formData.finalSentenceAudio,
+          words: formData.words,
+          correctSequence,
+        };
+      } else {
+        taskData = {
+          ...taskData,
+          sentence: formData.sentence,
+          sentenceAudio: formData.sentenceAudio,
+          gaps: formData.gaps,
+        };
+      }
 
       await api.tasks.update(id!, taskData);
       navigate('/tasks');
@@ -218,10 +364,20 @@ export const EditTask: React.FC = () => {
   };
 
   const getSentencePreview = () => {
-    return formData.words
-      .filter(w => w.word.trim())
-      .map(w => w.word)
-      .join(' ');
+    if (formData.type === 'assemble_sentence') {
+      const currentWords = formData.words || [];
+      return currentWords
+        .filter(w => w.word.trim())
+        .map(w => w.word)
+        .join(' ');
+    } else if (formData.type === 'fill_in_gaps' && formData.sentence) {
+      const words = formData.sentence.split(/\s+/);
+      const gapPositions = new Set((formData.gaps || []).map(g => g.order));
+      return words.map((word, index) =>
+        gapPositions.has(index + 1) ? '____' : word
+      ).join(' ');
+    }
+    return '';
   };
 
   if (isLoading) {
@@ -241,7 +397,7 @@ export const EditTask: React.FC = () => {
         </Button>
         <div>
           <h1 className="text-3xl font-bold">Edit Task</h1>
-          <p className="text-muted-foreground">Update task details and word ordering</p>
+          <p className="text-muted-foreground">Update task details and settings</p>
         </div>
       </div>
 
@@ -342,56 +498,59 @@ export const EditTask: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Result Sentence */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Target Sentence</CardTitle>
-            <CardDescription>The correct sentence students need to build</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="resultSentence">Result Sentence *</Label>
-              <Input
-                id="resultSentence"
-                value={formData.resultSentence}
-                onChange={(e) => setFormData({ ...formData, resultSentence: e.target.value })}
-                placeholder="e.g., The cat is sleeping"
-              />
-            </div>
+        {/* Type-specific sections */}
+        {formData.type === 'assemble_sentence' && (
+          <>
+            {/* Result Sentence */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Target Sentence</CardTitle>
+                <CardDescription>The correct sentence students need to build</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="resultSentence">Result Sentence *</Label>
+                  <Input
+                    id="resultSentence"
+                    value={formData.resultSentence}
+                    onChange={(e) => setFormData({ ...formData, resultSentence: e.target.value })}
+                    placeholder="e.g., The cat is sleeping"
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <Label>Final Sentence Audio</Label>
-              <FileUpload
-                value={formData.finalSentenceAudio}
-                onChange={(base64) => setFormData({ ...formData, finalSentenceAudio: base64 })}
-                accept="audio/*"
-                label="Upload sentence pronunciation"
-              />
-            </div>
+                <div className="space-y-2">
+                  <Label>Final Sentence Audio</Label>
+                  <FileUpload
+                    value={formData.finalSentenceAudio}
+                    onChange={(base64) => setFormData({ ...formData, finalSentenceAudio: base64 })}
+                    accept="audio/*"
+                    label="Upload sentence pronunciation"
+                  />
+                </div>
 
-            {getSentencePreview() && (
-              <div className="p-4 bg-muted rounded-lg">
-                <p className="text-sm font-semibold mb-2">Current Word Order Preview:</p>
-                <p className="text-lg">{getSentencePreview()}</p>
-                {getSentencePreview() !== formData.resultSentence && (
-                  <p className="text-sm text-amber-600 mt-2 flex items-center gap-1">
-                    <X className="h-4 w-4" />
-                    Words don't match target sentence
-                  </p>
+                {getSentencePreview() && (
+                  <div className="p-4 bg-muted rounded-lg">
+                    <p className="text-sm font-semibold mb-2">Current Word Order Preview:</p>
+                    <p className="text-lg">{getSentencePreview()}</p>
+                    {getSentencePreview() !== formData.resultSentence && (
+                      <p className="text-sm text-amber-600 mt-2 flex items-center gap-1">
+                        <X className="h-4 w-4" />
+                        Words don't match target sentence
+                      </p>
+                    )}
+                    {getSentencePreview() === formData.resultSentence && formData.resultSentence && (
+                      <p className="text-sm text-green-600 mt-2 flex items-center gap-1">
+                        <Check className="h-4 w-4" />
+                        Words match target sentence
+                      </p>
+                    )}
+                  </div>
                 )}
-                {getSentencePreview() === formData.resultSentence && formData.resultSentence && (
-                  <p className="text-sm text-green-600 mt-2 flex items-center gap-1">
-                    <Check className="h-4 w-4" />
-                    Words match target sentence
-                  </p>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
 
-        {/* Words Section - Enhanced UX */}
-        <Card>
+            {/* Words Section - Enhanced UX */}
+            <Card>
           <CardHeader>
             <CardTitle>Words (Drag to Reorder)</CardTitle>
             <CardDescription>
@@ -400,7 +559,7 @@ export const EditTask: React.FC = () => {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
-              {formData.words.map((word, index) => (
+              {(formData.words || []).map((word, index) => (
                 <div
                   key={index}
                   draggable
@@ -458,7 +617,7 @@ export const EditTask: React.FC = () => {
                       variant="ghost"
                       size="sm"
                       onClick={() => moveWord(index, 'down')}
-                      disabled={index === formData.words.length - 1}
+                      disabled={index === (formData.words || []).length - 1}
                     >
                       ↓
                     </Button>
@@ -469,7 +628,7 @@ export const EditTask: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     onClick={() => handleRemoveWord(index)}
-                    disabled={formData.words.length === 1}
+                    disabled={(formData.words || []).length === 1}
                   >
                     <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
@@ -483,6 +642,161 @@ export const EditTask: React.FC = () => {
             </Button>
           </CardContent>
         </Card>
+          </>
+        )}
+
+        {formData.type === 'fill_in_gaps' && (
+          <>
+            {/* Sentence */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Complete Sentence</CardTitle>
+                <CardDescription>The full sentence with all words</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="sentence">Sentence *</Label>
+                  <Input
+                    id="sentence"
+                    value={formData.sentence}
+                    onChange={(e) => setFormData({ ...formData, sentence: e.target.value })}
+                    placeholder="e.g., The cat sat on the mat"
+                  />
+                  {formData.sentence && (
+                    <p className="text-xs text-muted-foreground">
+                      Word count: {formData.sentence.trim().split(/\s+/).length}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Sentence Audio</Label>
+                  <FileUpload
+                    value={formData.sentenceAudio}
+                    onChange={(base64) => setFormData({ ...formData, sentenceAudio: base64 })}
+                    accept="audio/*"
+                    label="Upload sentence pronunciation"
+                  />
+                </div>
+
+                {getSentencePreview() && (
+                  <div className="p-4 bg-muted rounded-lg">
+                    <p className="text-sm font-semibold mb-2">Student Will See:</p>
+                    <p className="text-lg">{getSentencePreview()}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Gaps Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Gaps (Missing Words)</CardTitle>
+                <CardDescription>
+                  Define which words to hide and the multiple choice options for each
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-4">
+                  {(formData.gaps || []).map((gap, gapIndex) => (
+                    <div key={gapIndex} className="p-4 border rounded-lg space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Badge>Gap {gapIndex + 1}</Badge>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveGap(gapIndex)}
+                          disabled={(formData.gaps || []).length === 1}
+                        >
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-2">
+                          <Label className="text-xs">Word Position (1-indexed) *</Label>
+                          <Input
+                            type="number"
+                            min="1"
+                            value={gap.order}
+                            onChange={(e) => handleGapChange(gapIndex, 'order', parseInt(e.target.value) || 1)}
+                            placeholder="e.g., 2 for 2nd word"
+                            className="h-9"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-xs">Word Audio</Label>
+                          <FileUpload
+                            value={gap.audio}
+                            onChange={(base64) => handleGapChange(gapIndex, 'audio', base64)}
+                            accept="audio/*"
+                            label="Upload audio"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs">Multiple Choice Options (min 2) *</Label>
+                        <div className="space-y-2">
+                          {gap.options.map((option, optionIndex) => (
+                            <div key={optionIndex} className="flex items-center gap-2">
+                              <Input
+                                value={option}
+                                onChange={(e) => handleOptionChange(gapIndex, optionIndex, e.target.value)}
+                                placeholder={`Option ${optionIndex + 1}`}
+                                className="h-9"
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemoveOption(gapIndex, optionIndex)}
+                                disabled={gap.options.length <= 2}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleAddOption(gapIndex)}
+                            className="w-full"
+                          >
+                            <Plus className="mr-2 h-4 w-4" />
+                            Add Option
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-xs">Correct Answer *</Label>
+                        <Select
+                          value={gap.correctAnswerIndex.toString()}
+                          onChange={(e) => handleGapChange(gapIndex, 'correctAnswerIndex', parseInt(e.target.value))}
+                          className="h-9"
+                        >
+                          {gap.options.map((option, optionIndex) => (
+                            <option key={optionIndex} value={optionIndex}>
+                              {option || `Option ${optionIndex + 1}`}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <Button type="button" variant="outline" onClick={handleAddGap} className="w-full">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Gap
+                </Button>
+              </CardContent>
+            </Card>
+          </>
+        )}
 
         {/* Optional Media */}
         <Card>
@@ -501,15 +815,17 @@ export const EditTask: React.FC = () => {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label>Background Audio</Label>
-              <FileUpload
-                value={formData.audio}
-                onChange={(base64) => setFormData({ ...formData, audio: base64 })}
-                accept="audio/*"
-                label={formData.audio ? 'Change audio' : 'Upload audio (optional)'}
-              />
-            </div>
+            {formData.type === 'assemble_sentence' && (
+              <div className="space-y-2">
+                <Label>Background Audio</Label>
+                <FileUpload
+                  value={formData.audio}
+                  onChange={(base64) => setFormData({ ...formData, audio: base64 })}
+                  accept="audio/*"
+                  label={formData.audio ? 'Change audio' : 'Upload audio (optional)'}
+                />
+              </div>
+            )}
           </CardContent>
         </Card>
 
