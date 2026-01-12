@@ -1,4 +1,4 @@
-const API_BASE_URL = 'https://ibratkids-production.up.railway.app/api';
+const API_BASE_URL = 'http://localhost:6982/api';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -241,6 +241,18 @@ export interface ColoringBook {
   finalResultAudio?: string;
   theme: 'animals' | 'nature' | 'objects' | 'vehicles' | 'food' | 'people' | 'buildings' | 'toys' | 'other';
   thumbnail?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Game Type Types
+export interface GameType {
+  _id: string;
+  name: string;
+  identifier: string;
+  coverImage: string;
+  description?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -790,6 +802,81 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Game Types
+  gameTypes: {
+    getAll: async (): Promise<GameType[]> => {
+      const response = await fetch(`${API_BASE_URL}/game-types`, {
+        headers: getAuthHeader(),
+      });
+      const gameTypes = await handleResponse<GameType[]>(response);
+      return gameTypes.map(gameType => ({
+        ...gameType,
+        _id: gameType._id || (gameType as any).id,
+      }));
+    },
+
+    getById: async (id: string): Promise<GameType> => {
+      const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
+        headers: getAuthHeader(),
+      });
+      const gameType = await handleResponse<GameType>(response);
+      return {
+        ...gameType,
+        _id: gameType._id || (gameType as any).id,
+      };
+    },
+
+    getGamesByType: async (id: string, params?: { difficulty?: string; level?: number }): Promise<Game[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
+      if (params?.level) queryParams.append('level', params.level.toString());
+
+      const response = await fetch(`${API_BASE_URL}/game-types/${id}/games?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      const result = await handleResponse<any>(response);
+      // The API returns { gameType, identifier, count, data }
+      return result.data || result;
+    },
+
+    create: async (gameTypeData: {
+      name: string;
+      identifier: string;
+      coverImage: string;
+      description?: string;
+    }): Promise<GameType> => {
+      const response = await fetch(`${API_BASE_URL}/game-types`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(gameTypeData),
+      });
+      return handleResponse<GameType>(response);
+    },
+
+    update: async (id: string, gameTypeData: Partial<GameType>): Promise<GameType> => {
+      const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(gameTypeData),
+      });
+      return handleResponse<GameType>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader(),
       });

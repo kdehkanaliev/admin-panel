@@ -26,6 +26,9 @@ import EditColor from '@/pages/EditColor';
 import ColoringBooks from '@/pages/ColoringBooks';
 import CreateColoringBook from '@/pages/CreateColoringBook';
 import EditColoringBook from '@/pages/EditColoringBook';
+import GameTypesList from '@/pages/GameTypesList';
+import CreateGameType from '@/pages/CreateGameType';
+import EditGameType from '@/pages/EditGameType';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -239,6 +242,30 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <EditColoringBook />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/game-types"
+        element={
+          <ProtectedRoute>
+            <GameTypesList />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/game-types/create"
+        element={
+          <ProtectedRoute>
+            <CreateGameType />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/game-types/edit/:id"
+        element={
+          <ProtectedRoute>
+            <EditGameType />
           </ProtectedRoute>
         }
       />
