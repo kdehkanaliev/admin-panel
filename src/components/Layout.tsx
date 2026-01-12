@@ -11,6 +11,8 @@ import {
   User,
   Type,
   ListTodo,
+  Palette,
+  Paintbrush,
 } from "lucide-react";
 import logo from "@/assets/logo.png";
 
@@ -29,6 +31,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: "Courses", href: "/courses", icon: BookOpen },
     { name: "Letters", href: "/letters", icon: Type },
     { name: "Tasks", href: "/tasks", icon: ListTodo },
+    { name: "Colors", href: "/colors", icon: Palette },
+    { name: "Coloring Books", href: "/coloring-books", icon: Paintbrush },
     { name: "Avatars", href: "/avatars", icon: User },
   ];
 

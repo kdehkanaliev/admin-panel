@@ -20,6 +20,12 @@ import { EditLetter } from '@/pages/EditLetter';
 import { Tasks } from '@/pages/Tasks';
 import { CreateTask } from '@/pages/CreateTask';
 import { EditTask } from '@/pages/EditTask';
+import Colors from '@/pages/Colors';
+import CreateColor from '@/pages/CreateColor';
+import EditColor from '@/pages/EditColor';
+import ColoringBooks from '@/pages/ColoringBooks';
+import CreateColoringBook from '@/pages/CreateColoringBook';
+import EditColoringBook from '@/pages/EditColoringBook';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -185,6 +191,54 @@ const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute>
             <EditTask />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/colors"
+        element={
+          <ProtectedRoute>
+            <Colors />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/colors/create"
+        element={
+          <ProtectedRoute>
+            <CreateColor />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/colors/edit/:id"
+        element={
+          <ProtectedRoute>
+            <EditColor />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/coloring-books"
+        element={
+          <ProtectedRoute>
+            <ColoringBooks />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/coloring-books/create"
+        element={
+          <ProtectedRoute>
+            <CreateColoringBook />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/coloring-books/edit/:id"
+        element={
+          <ProtectedRoute>
+            <EditColoringBook />
           </ProtectedRoute>
         }
       />

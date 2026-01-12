@@ -222,6 +222,30 @@ export interface Task {
   updatedAt: string;
 }
 
+// Color Types
+export interface Color {
+  _id: string;
+  name: string;
+  hexCode: string;
+  audio?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Coloring Book Types
+export interface ColoringBook {
+  _id: string;
+  name: string;
+  svgImage: string;
+  finalResultAudio?: string;
+  theme: 'animals' | 'nature' | 'objects' | 'vehicles' | 'food' | 'people' | 'buildings' | 'toys' | 'other';
+  thumbnail?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // API Client
 export const api = {
   // Auth
@@ -643,6 +667,129 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Colors
+  colors: {
+    getAll: async (): Promise<Color[]> => {
+      const response = await fetch(`${API_BASE_URL}/colors`, {
+        headers: getAuthHeader(),
+      });
+      const colors = await handleResponse<Color[]>(response);
+      return colors.map(color => ({
+        ...color,
+        _id: color._id || (color as any).id,
+      }));
+    },
+
+    getById: async (id: string): Promise<Color> => {
+      const response = await fetch(`${API_BASE_URL}/colors/${id}`, {
+        headers: getAuthHeader(),
+      });
+      const color = await handleResponse<Color>(response);
+      return {
+        ...color,
+        _id: color._id || (color as any).id,
+      };
+    },
+
+    create: async (colorData: { name: string; hexCode: string; audio?: string }): Promise<Color> => {
+      const response = await fetch(`${API_BASE_URL}/colors`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(colorData),
+      });
+      return handleResponse<Color>(response);
+    },
+
+    update: async (id: string, colorData: Partial<Color>): Promise<Color> => {
+      const response = await fetch(`${API_BASE_URL}/colors/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(colorData),
+      });
+      return handleResponse<Color>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/colors/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Coloring Books
+  coloringBooks: {
+    getAll: async (params?: { theme?: string }): Promise<ColoringBook[]> => {
+      const queryParams = new URLSearchParams();
+      if (params?.theme) queryParams.append('theme', params.theme);
+
+      const response = await fetch(`${API_BASE_URL}/coloring-books?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      const coloringBooks = await handleResponse<ColoringBook[]>(response);
+      return coloringBooks.map(book => ({
+        ...book,
+        _id: book._id || (book as any).id,
+      }));
+    },
+
+    getById: async (id: string): Promise<ColoringBook> => {
+      const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
+        headers: getAuthHeader(),
+      });
+      const coloringBook = await handleResponse<ColoringBook>(response);
+      return {
+        ...coloringBook,
+        _id: coloringBook._id || (coloringBook as any).id,
+      };
+    },
+
+    create: async (bookData: {
+      name: string;
+      svgImage: string;
+      theme: string;
+      finalResultAudio?: string;
+      thumbnail?: string;
+    }): Promise<ColoringBook> => {
+      const response = await fetch(`${API_BASE_URL}/coloring-books`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(bookData),
+      });
+      return handleResponse<ColoringBook>(response);
+    },
+
+    update: async (id: string, bookData: Partial<ColoringBook>): Promise<ColoringBook> => {
+      const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify(bookData),
+      });
+      return handleResponse<ColoringBook>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader(),
       });
