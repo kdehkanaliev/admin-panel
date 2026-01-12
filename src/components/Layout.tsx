@@ -14,7 +14,7 @@ import {
   Palette,
   Paintbrush,
 } from "lucide-react";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/logo.jpg";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -49,12 +49,12 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               <div className="flex items-center gap-3 mb-2">
                 <img
                   src={logo}
-                  alt="Ibrat Kids Logo"
+                  alt="Koko logo"
                   className="h-12 w-auto rounded-lg"
                 />
                 <div>
                   <h1 className="text-xl font-bold text-foreground">
-                    Ibrat Kids
+                    Koko
                   </h1>
                   <p className="text-xs text-muted-foreground">Admin Panel</p>
                 </div>

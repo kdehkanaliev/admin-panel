@@ -1,6 +1,6 @@
-# Ibrat Kids Admin Panel
+# Koko Admin Panel
 
-A modern admin panel for managing the Ibrat Kids educational platform. Built with React, TypeScript, Tailwind CSS, and shadcn/ui.
+A modern admin panel for managing the Koko educational platform. Built with React, TypeScript, Tailwind CSS, and shadcn/ui.
 
 ## Features
 
