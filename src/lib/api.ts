@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:6982/api';
+const API_BASE_URL = 'https://ibratkids-production.up.railway.app/api';
 
 interface ApiResponse<T> {
   success: boolean;
