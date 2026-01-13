@@ -92,7 +92,11 @@ export default function GameTypes() {
                       {gameType.description}
                     </p>
                   )}
-                  <p className="text-xs text-gray-400 mt-2">
+                  <p
+                    className={`text-xs mt-2 ${
+                      gameType.isActive ? "text-green-500" : "text-red-500"
+                    }`}
+                  >
                     <code>{gameType.identifier}</code>
                   </p>
                 </div>

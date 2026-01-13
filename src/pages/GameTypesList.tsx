@@ -33,7 +33,9 @@ export default function GameTypesList() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [gameTypeToDelete, setGameTypeToDelete] = useState<GameType | null>(null);
+  const [gameTypeToDelete, setGameTypeToDelete] = useState<GameType | null>(
+    null
+  );
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -81,7 +83,9 @@ export default function GameTypesList() {
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Game Types</h1>
-        <Button onClick={() => navigate("/game-types/create")}>Add Game Type</Button>
+        <Button onClick={() => navigate("/game-types/create")}>
+          Add Game Type
+        </Button>
       </div>
 
       {error && (
@@ -121,7 +125,9 @@ export default function GameTypesList() {
                         className="w-16 h-16 object-cover rounded border-2 border-gray-300"
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{gameType.name}</TableCell>
+                    <TableCell className="font-medium">
+                      {gameType.name}
+                    </TableCell>
                     <TableCell>
                       <code className="bg-gray-100 px-2 py-1 rounded text-sm">
                         {gameType.identifier}
@@ -135,11 +141,19 @@ export default function GameTypesList() {
                             : gameType.description}
                         </span>
                       ) : (
-                        <span className="text-gray-400 text-sm">No description</span>
+                        <span className="text-gray-400 text-sm">
+                          No description
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={gameType.isActive ? "default" : "secondary"}>
+                      <Badge
+                        className={
+                          gameType.isActive
+                            ? "bg-green-500 hover:bg-green-600"
+                            : "bg-red-500 hover:bg-red-600"
+                        }
+                      >
                         {gameType.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </TableCell>
@@ -148,7 +162,9 @@ export default function GameTypesList() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => navigate(`/game-types/edit/${gameType._id}`)}
+                          onClick={() =>
+                            navigate(`/game-types/edit/${gameType._id}`)
+                          }
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -178,8 +194,8 @@ export default function GameTypesList() {
           <DialogHeader>
             <DialogTitle>Delete Game Type</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete the game type "{gameTypeToDelete?.name}"?
-              This action cannot be undone.
+              Are you sure you want to delete the game type "
+              {gameTypeToDelete?.name}"? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
