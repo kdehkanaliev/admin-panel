@@ -1012,7 +1012,7 @@ export const EditCourse: React.FC = () => {
                     placeholder="Enter a word (e.g., apple)"
                     value={wordInput}
                     onChange={(e) => setWordInput(e.target.value)}
-                    onKeyPress={(e) => {
+                    onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
                         const word = wordInput.trim();

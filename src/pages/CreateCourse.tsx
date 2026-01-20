@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
-import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Eye, Scissors } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Loader2, ClipboardList, Eye, Scissors, X } from 'lucide-react';
 import { VideoTestManager } from '@/components/VideoTestManager';
 import { GameSelector } from '@/components/GameSelector';
 import { TaskSelector } from '@/components/TaskSelector';
@@ -716,7 +716,7 @@ export const CreateCourse: React.FC = () => {
                     placeholder="Enter a word (e.g., apple)"
                     value={wordInput}
                     onChange={(e) => setWordInput(e.target.value)}
-                    onKeyPress={(e) => {
+                    onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
                         const word = wordInput.trim();
