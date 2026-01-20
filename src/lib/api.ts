@@ -101,6 +101,7 @@ export interface CourseVideo {
   description: string;
   video_url: string;
   tests: CourseTest[];
+  words?: string[];
 }
 
 export interface MatchingPair {

@@ -10,6 +10,11 @@ MONGODB_URI=mongodb://localhost:27017/ibrat_kids
 JWT_SECRET=your_jwt_secret_key_here_change_in_production
 NODE_ENV=development
 
+# Redis Configuration for star system
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=
+
 # AWS S3 Configuration for file uploads
 AWS_ACCESS_KEY_ID=your_aws_access_key_id
 AWS_SECRET_ACCESS_KEY=your_aws_secret_access_key
@@ -19,6 +24,11 @@ AWS_S3_BUCKET=your_s3_bucket_name
 # OpenAI API for Text-to-Speech (Word Builder game)
 OPENAI_API_KEY=your_openai_api_key
 ```
+
+**Required for Star System (Rate Limiting):**
+- `REDIS_HOST`: Redis server host (default: localhost)
+- `REDIS_PORT`: Redis server port (default: 6379)
+- `REDIS_PASSWORD`: Redis password (leave empty if no password)
 
 **Required for Course Video Uploads:**
 - `AWS_ACCESS_KEY_ID`: Your AWS access key
@@ -41,6 +51,180 @@ All routes (except registration and login) require JWT authentication.
 ```
 Authorization: Bearer <token>
 ```
+
+---
+
+### Star System (Rate Limiting)
+
+The API implements a star-based rate limiting system to control user access to content.
+
+#### Overview
+
+- Each user starts with **5 stars** every 24 hours
+- Retrieving individual content (games, courses, letters, etc.) costs **1 star**
+- When stars reach 0, users must wait for the reset
+- Stars reset **exactly 24 hours** after the last reset (rolling 24h window)
+- **Admin users are exempt** from star deduction
+
+#### Routes That Cost Stars
+
+The following routes deduct **1 star per request**:
+
+**Individual Content Retrieval:**
+- `GET /api/courses/:id`
+- `GET /api/games/:id`
+- `GET /api/letters/:id`
+- `GET /api/tasks/:id`
+- `GET /api/colors/:id`
+- `GET /api/coloring-books/:id`
+- `GET /api/game-types/:id`
+
+**Random Content Retrieval:**
+- `GET /api/games/random`
+- `GET /api/tasks/random`
+
+#### Skipping Star Deduction
+
+For nested activities, you can skip star deduction by adding the query parameter:
+
+```http
+GET /api/games/:id?skipStarDeduction=true
+Authorization: Bearer <token>
+```
+
+**Use Cases:**
+- When a game is already part of a course that cost a star
+- When content is accessed for preview purposes
+- Any nested activity where the parent already deducted a star
+
+#### Response Format
+
+**Successful Response (with stars):**
+```json
+{
+  "success": true,
+  "data": {
+    // Resource data...
+  },
+  "stars": {
+    "remaining": 4,
+    "resetAt": "2026-01-14T10:30:00.000Z"
+  }
+}
+```
+
+**Rate Limited Response (no stars remaining):**
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+
+{
+  "success": false,
+  "error": {
+    "code": "RATE_LIMITED",
+    "message": "No stars remaining. Please wait for reset.",
+    "starsRemaining": 0,
+    "resetAt": "2026-01-14T10:30:00.000Z"
+  }
+}
+```
+
+#### Checking Star Balance
+
+Get current user's star count:
+
+```http
+GET /api/users/me
+Authorization: Bearer <token>
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "...",
+    "name": "John Doe",
+    "email": "john@example.com",
+    // ... other user fields
+    "stars": {
+      "remaining": 4,
+      "resetAt": "2026-01-14T10:30:00.000Z"
+    }
+  }
+}
+```
+
+#### Examples
+
+**Example 1: Accessing a game (costs 1 star)**
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:5000/api/games/60f7b3b3b3b3b3b3b3b3b3b3
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "60f7b3b3b3b3b3b3b3b3b3b3",
+    "name": "Match the Shapes",
+    "type": "match_card",
+    // ... game data
+  },
+  "stars": {
+    "remaining": 4,
+    "resetAt": "2026-01-14T15:30:00.000Z"
+  }
+}
+```
+
+**Example 2: Accessing nested content (no star cost)**
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  "http://localhost:5000/api/games/60f7b3b3b3b3b3b3b3b3b3b3?skipStarDeduction=true"
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    // ... game data
+  },
+  "stars": {
+    "remaining": 5,
+    "resetAt": "2026-01-14T15:30:00.000Z"
+  }
+}
+```
+
+**Example 3: Out of stars**
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  http://localhost:5000/api/courses/60f7b3b3b3b3b3b3b3b3b3b3
+```
+
+**Response (HTTP 429):**
+```json
+{
+  "success": false,
+  "error": {
+    "code": "RATE_LIMITED",
+    "message": "No stars remaining. Please wait for reset.",
+    "starsRemaining": 0,
+    "resetAt": "2026-01-14T15:30:00.000Z"
+  }
+}
+```
+
+#### Important Notes
+
+- **Admin Exemption**: Users with `isAdmin: true` are not subject to star limits
+- **Reset Logic**: Stars reset exactly 24 hours after the last reset (e.g., if reset at 3:30 PM, next reset is 3:30 PM the next day)
+- **List Endpoints**: Getting lists of content (e.g., `GET /api/games`) does NOT cost stars - only individual retrieval
+- **Redis Required**: The star system requires Redis to be running and properly configured
 
 ---
 
@@ -198,6 +382,33 @@ Authorization: Bearer <token>
 GET /api/users/me
 Authorization: Bearer <token>
 ```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "...",
+    "name": "John Doe",
+    "email": "john@example.com",
+    "age": 8,
+    "totalScore": 1500,
+    "level": 5,
+    "isAdmin": false,
+    "avatar": {
+      "id": "...",
+      "name": "Cool Avatar",
+      "imageUrl": "https://..."
+    },
+    "stars": {
+      "remaining": 4,
+      "resetAt": "2026-01-14T10:30:00.000Z"
+    }
+  }
+}
+```
+
+**Note:** The `stars` object shows the user's current star balance and when it will reset.
 
 #### Get User by ID
 ```http
@@ -392,15 +603,72 @@ Authorization: Bearer <token>
 
 #### Get Game by ID
 ```http
-GET /api/games/:id
+GET /api/games/:id?skipStarDeduction=true
 Authorization: Bearer <token>
 ```
 
+**Query Parameters:**
+- `skipStarDeduction` (optional): Set to `true` to skip star deduction (for nested activities)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "...",
+    "name": "Match the Shapes",
+    "type": "match_card",
+    "level": 1,
+    "difficulty": "easy",
+    "content": { ... },
+    "correctAnswer": { ... },
+    "points": 10,
+    "isActive": true
+  },
+  "stars": {
+    "remaining": 4,
+    "resetAt": "2026-01-14T10:30:00.000Z"
+  }
+}
+```
+
+**Note:** This endpoint costs **1 star** unless `skipStarDeduction=true` is provided.
+
 #### Get Random Game
 ```http
-GET /api/games/random?type=match_card&level=1
+GET /api/games/random?type=match_card&level=1&skipStarDeduction=true
 Authorization: Bearer <token>
 ```
+
+**Query Parameters:**
+- `type` (optional): Game type filter
+- `level` (optional): Level filter (1-10)
+- `difficulty` (optional): easy, medium, hard
+- `skipStarDeduction` (optional): Set to `true` to skip star deduction (for nested activities)
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "...",
+    "name": "Match the Shapes",
+    "type": "match_card",
+    "level": 1,
+    "difficulty": "easy",
+    "content": { ... },
+    "correctAnswer": { ... },
+    "points": 10,
+    "isActive": true
+  },
+  "stars": {
+    "remaining": 4,
+    "resetAt": "2026-01-14T10:30:00.000Z"
+  }
+}
+```
+
+**Note:** This endpoint costs **1 star** unless `skipStarDeduction=true` is provided.
 
 #### Create Game (Admin Only)
 ```http
@@ -1267,7 +1535,8 @@ Authorization: Bearer <token>
               "correct_answer": "A",
               "points": 10
             }
-          ]
+          ],
+          "words": ["apple", "ant", "alligator"]
         }
       ],
       "games": ["game_id_1", "game_id_2"],
@@ -1302,7 +1571,22 @@ Authorization: Bearer <token>
     "duration": 3600,
     "introduction_video": "https://bucket.example.com/videos/intro.mp4",
     "introduction_text": "Welcome to the alphabet course!",
-    "course_videos": [...],
+    "course_videos": [
+      {
+        "title": "Letter A",
+        "description": "Learn the letter A",
+        "video_url": "https://bucket.example.com/videos/letter-a.mp4",
+        "tests": [
+          {
+            "question": "What letter is this?",
+            "options": ["A", "B", "C", "D"],
+            "correct_answer": "A",
+            "points": 10
+          }
+        ],
+        "words": ["apple", "ant", "alligator"]
+      }
+    ],
     "games": [
       {
         "id": "...",
@@ -1383,16 +1667,24 @@ Example course_videos_data:
         "correct_answer": "A",
         "points": 10
       }
-    ]
+    ],
+    "words": ["apple", "ant", "alligator"]
   },
   {
     "title": "Letter B",
     "description": "Learn the letter B",
     "start_second": 0,
     "end_second": 0,
-    "tests": []
+    "tests": [],
+    "words": ["ball", "bat", "boat"]
   }
 ]
+
+**Lesson Words (Pronunciation Practice):**
+- `words`: Array of strings - pronunciation practice words for this lesson (optional)
+- Example: `["apple", "ant", "alligator"]`
+- All words must be non-empty strings
+- Used for pronunciation exercises and vocabulary building
 
 **Video Cropping:**
 - `start_second`: Number of seconds to trim from the beginning of the video (optional)
@@ -1420,7 +1712,7 @@ curl -X POST http://localhost:5000/api/courses \
   -F "introduction_video_end_second=1" \
   -F "course_videos=@/path/to/letter-a.mp4" \
   -F "course_videos=@/path/to/letter-b.mp4" \
-  -F 'course_videos_data=[{"title":"Letter A","description":"Learn the letter A","start_second":2,"end_second":1,"tests":[{"question":"What letter is this?","options":["A","B","C","D"],"correct_answer":"A","points":10}]},{"title":"Letter B","description":"Learn the letter B","tests":[]}]'
+  -F 'course_videos_data=[{"title":"Letter A","description":"Learn the letter A","start_second":2,"end_second":1,"tests":[{"question":"What letter is this?","options":["A","B","C","D"],"correct_answer":"A","points":10}],"words":["apple","ant","alligator"]},{"title":"Letter B","description":"Learn the letter B","tests":[],"words":["ball","bat","boat"]}]'
 ```
 
 **Response:**
@@ -1437,7 +1729,10 @@ curl -X POST http://localhost:5000/api/courses \
     "course_videos": [
       {
         "title": "Letter A",
-        "video_url": "https://bucket.s3.amazonaws.com/courses/videos/..."
+        "description": "Learn the letter A",
+        "video_url": "https://bucket.s3.amazonaws.com/courses/videos/...",
+        "tests": [...],
+        "words": ["apple", "ant", "alligator"]
       }
     ],
     ...
@@ -1950,6 +2245,118 @@ Authorization: Bearer <token>
 }
 ```
 
+#### Evaluate Pronunciation
+
+Evaluates the pronunciation of a spoken word using AI. Returns a detailed score (0-100) with feedback on pronunciation accuracy.
+
+```http
+POST /api/tasks/evaluate-pronunciation
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+Form Data:
+- word: "hello" (required) - The target word to evaluate
+- audio: <audio file> (required) - Recording of the pronunciation
+```
+
+**Supported Audio Formats:**
+- MP3, WAV, OGG, WebM, AAC, M4A, FLAC
+- Maximum file size: 25MB
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "target_word": "hello",
+    "score": 85,
+    "recognized_as": "hello",
+    "issues": [
+      "Slight vowel quality difference in /e/"
+    ],
+    "tips": [
+      "Try to hold the /e/ sound a bit longer",
+      "Ensure clear /l/ articulation"
+    ],
+    "confidence": 0.95,
+    "status": "ok"
+  }
+}
+```
+
+**Response Fields:**
+- `target_word` - The word that was evaluated
+- `score` - Pronunciation score from 0-100
+  - 95-100: Native-like or near-perfect
+  - 85-94: Clearly correct with minor issues
+  - 70-84: Mostly correct but noticeable issues
+  - 50-69: Mixed accuracy, multiple errors
+  - 30-49: Major mispronunciation
+  - 1-29: Mostly incorrect
+  - 0: Unscorable (no audio/corrupted)
+- `recognized_as` - What word the AI recognized (empty if unscorable)
+- `issues` - Array of specific pronunciation problems identified
+- `tips` - Array of actionable practice tips
+- `confidence` - AI confidence level (0-1)
+- `status` - Evaluation status:
+  - `"ok"` - Successfully evaluated
+  - `"unclear"` - Audio ambiguous but gradable
+  - `"unscorable"` - Cannot evaluate (score will be 0)
+
+**cURL Example:**
+```bash
+curl -X POST http://localhost:5000/api/tasks/evaluate-pronunciation \
+  -H "Authorization: Bearer <token>" \
+  -F "word=hello" \
+  -F "audio=@/path/to/recording.mp3"
+```
+
+**Error Responses:**
+
+Missing audio file (400):
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Audio file is required"
+  }
+}
+```
+
+Missing target word (400):
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Target word is required"
+  }
+}
+```
+
+API error (500):
+```json
+{
+  "success": false,
+  "error": {
+    "code": "API_ERROR",
+    "message": "OpenAI API quota exceeded",
+    "details": "..."
+  }
+}
+```
+
+**Notes:**
+- This endpoint does NOT cost stars - it's free to use
+- Uses OpenAI's `gpt-4o-mini-audio-preview-2024-12-17` model for evaluation
+- Audio is processed synchronously (response may take a few seconds)
+- Evaluation is based on General American or Standard British pronunciation standards
+- The AI evaluates pronunciation only, not accent, speaker identity, or audio quality
+- Requires `OPENAI_API_KEY` environment variable to be configured
+
+---
+
 #### Task Type: Fill in the Gaps - Visual Example
 
 For a `fill_in_gaps` task with:
@@ -2194,4 +2601,5 @@ All errors follow a standard format:
 - `DUPLICATE_ENTRY` - Unique constraint violation
 - `UNAUTHORIZED` - Authentication failed
 - `FORBIDDEN` - Insufficient permissions
+- `RATE_LIMITED` - No stars remaining (HTTP 429)
 - `SERVER_ERROR` - Internal server error

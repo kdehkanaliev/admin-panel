@@ -48,12 +48,14 @@ export const EditCourse: React.FC = () => {
     description: '',
     videoFile: null as File | null,
     tests: [] as CourseTest[],
+    words: [] as string[],
     startSecond: '' as number | '',
     endSecond: '' as number | '',
   });
   // Local state for inputs to prevent re-renders on every keystroke
   const [videoTitleInput, setVideoTitleInput] = useState('');
   const [videoDescInput, setVideoDescInput] = useState('');
+  const [wordInput, setWordInput] = useState('');
   const titleDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const descDebounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -110,12 +112,13 @@ export const EditCourse: React.FC = () => {
       // Check for different possible field names for videos
       const videosFromApi = course.course_videos || (course as any).videos || (course as any).courseVideos || [];
 
-      // Ensure each video has a properly initialized tests array
+      // Ensure each video has a properly initialized tests and words arrays
       const normalizedVideos = videosFromApi.map((video: any) => ({
         title: video.title || '',
         description: video.description || '',
         video_url: video.video_url || video.videoUrl || video.url || '',
         tests: Array.isArray(video.tests) ? video.tests : [],
+        words: Array.isArray(video.words) ? video.words : [],
       }));
 
       setCourseVideos(normalizedVideos);
@@ -323,6 +326,7 @@ export const EditCourse: React.FC = () => {
         description: currentVideo.description,
         video_url: currentVideo.videoFile.name, // Temporary name
         tests: currentVideo.tests, // Include tests from currentVideo
+        words: currentVideo.words, // Include words from currentVideo
       } as CourseVideo,
     ]);
 
@@ -331,9 +335,11 @@ export const EditCourse: React.FC = () => {
       description: '',
       videoFile: null,
       tests: [],
+      words: [],
       startSecond: '',
       endSecond: '',
     });
+    setWordInput('');
     setError('');
   };
 
@@ -453,6 +459,7 @@ export const EditCourse: React.FC = () => {
         description: currentVideo.description,
         video_url: currentVideo.videoFile.name,
         tests: currentVideo.tests,
+        words: currentVideo.words,
       } as CourseVideo);
       finalVideoCropData.push({
         startSecond: currentVideo.startSecond,
@@ -525,6 +532,7 @@ export const EditCourse: React.FC = () => {
             description: video.description,
             video_url: video.video_url,
             tests: video.tests || [],
+            words: video.words || [],
           });
         } else if (isExistingVideo && hasReplacement) {
           // Existing video with replacement - upload new file with crop data
@@ -535,6 +543,7 @@ export const EditCourse: React.FC = () => {
             description: video.description,
             // video_url omitted - backend will assign from uploaded file
             tests: video.tests || [],
+            words: video.words || [],
           };
           // Add crop data for replacement video if set
           const cropData = replacementVideoCropData.get(video.video_url);
@@ -556,6 +565,7 @@ export const EditCourse: React.FC = () => {
             description: video.description,
             // video_url omitted - backend will assign from uploaded file
             tests: video.tests || [],
+            words: video.words || [],
           };
           // Add crop values if set
           if (cropData.startSecond !== '' && cropData.startSecond > 0) {
@@ -992,6 +1002,67 @@ export const EditCourse: React.FC = () => {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <Label>Pronunciation Practice Words</Label>
+                <p className="text-xs text-muted-foreground">
+                  Add words for pronunciation exercises and vocabulary building
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="Enter a word (e.g., apple)"
+                    value={wordInput}
+                    onChange={(e) => setWordInput(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const word = wordInput.trim();
+                        if (word && !currentVideo.words.includes(word)) {
+                          setCurrentVideo(prev => ({ ...prev, words: [...prev.words, word] }));
+                          setWordInput('');
+                        }
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      const word = wordInput.trim();
+                      if (word && !currentVideo.words.includes(word)) {
+                        setCurrentVideo(prev => ({ ...prev, words: [...prev.words, word] }));
+                        setWordInput('');
+                      }
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                {currentVideo.words.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {currentVideo.words.map((word, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-1 px-2 py-1 bg-primary/10 text-primary rounded-md text-sm"
+                      >
+                        <span>{word}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCurrentVideo(prev => ({
+                              ...prev,
+                              words: prev.words.filter((_, i) => i !== index)
+                            }));
+                          }}
+                          className="hover:text-destructive"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <Button type="button" onClick={handleAddCourseVideo} className="w-full">
                 <Plus className="mr-2 h-4 w-4" />
                 Add Video to Course
@@ -1146,6 +1217,9 @@ export const EditCourse: React.FC = () => {
                             <div className="flex items-center gap-3 mt-1 flex-wrap">
                               <p className="text-xs text-muted-foreground">
                                 {(video.tests || []).length} test{(video.tests || []).length !== 1 ? 's' : ''}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {(video.words || []).length} word{(video.words || []).length !== 1 ? 's' : ''}
                               </p>
                               {video.video_url && video.video_url.startsWith('http') && (
                                 <p className="text-xs text-muted-foreground flex items-center gap-1">
