@@ -14,6 +14,7 @@ import {
   Palette,
   Paintbrush,
   Layers,
+  GripHorizontal,
 } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 
@@ -35,6 +36,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: "Tasks", href: "/tasks", icon: ListTodo },
     { name: "Colors", href: "/colors", icon: Palette },
     { name: "Coloring Books", href: "/coloring-books", icon: Paintbrush },
+    { name: "Scenes", href: "/scenes", icon: GripHorizontal },
     { name: "Avatars", href: "/avatars", icon: User },
   ];
 

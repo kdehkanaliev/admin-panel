@@ -259,6 +259,32 @@ export interface GameType {
   updatedAt: string;
 }
 
+// Scene Types
+export interface SceneObject {
+  _id: string;
+  name: string;
+  image_url: string;
+}
+
+export interface SceneDropZone {
+  object_id: string;
+  x_min: number;
+  y_min: number;
+  x_max: number;
+  y_max: number;
+}
+
+export interface Scene {
+  _id: string;
+  statement: string;
+  image_url: string;
+  objects: SceneObject[];
+  drop_zones: SceneDropZone[];
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // API Client
 export const api = {
   // Auth
@@ -878,6 +904,53 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+  },
+
+  // Scenes
+  scenes: {
+    getAll: async (params?: { limit?: number; offset?: number }): Promise<{ data: Scene[]; total: number }> => {
+      const queryParams = new URLSearchParams();
+      if (params?.limit) queryParams.append('limit', params.limit.toString());
+      if (params?.offset) queryParams.append('offset', params.offset.toString());
+
+      const response = await fetch(`${API_BASE_URL}/scenes?${queryParams}`, {
+        headers: getAuthHeader(),
+      });
+      const result = await handleResponse<any>(response);
+      const scenes = (result.data || result || []).map((scene: any) => ({
+        ...scene,
+        _id: scene._id || scene.id,
+      }));
+      return { data: scenes, total: result.total || scenes.length };
+    },
+
+    getById: async (id: string): Promise<Scene> => {
+      const response = await fetch(`${API_BASE_URL}/scenes/${id}?skipStarDeduction=true`, {
+        headers: getAuthHeader(),
+      });
+      const scene = await handleResponse<Scene>(response);
+      return {
+        ...scene,
+        _id: scene._id || (scene as any).id,
+      };
+    },
+
+    create: async (formData: FormData): Promise<Scene> => {
+      const response = await fetch(`${API_BASE_URL}/scenes`, {
+        method: 'POST',
+        headers: getAuthHeader(),
+        body: formData,
+      });
+      return handleResponse<Scene>(response);
+    },
+
+    delete: async (id: string): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/scenes/${id}`, {
         method: 'DELETE',
         headers: getAuthHeader(),
       });
