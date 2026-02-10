@@ -276,7 +276,7 @@ export interface SceneDropZone {
 
 export interface Scene {
   _id: string;
-  statement: string;
+  statements: string[];
   image_url: string;
   objects: SceneObject[];
   drop_zones: SceneDropZone[];

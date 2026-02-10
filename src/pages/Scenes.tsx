@@ -110,7 +110,7 @@ export default function Scenes() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Preview</TableHead>
-                  <TableHead>Statement</TableHead>
+                  <TableHead>Statements</TableHead>
                   <TableHead>Objects</TableHead>
                   <TableHead>Drop Zones</TableHead>
                   <TableHead>Status</TableHead>
@@ -129,8 +129,12 @@ export default function Scenes() {
                         />
                       </div>
                     </TableCell>
-                    <TableCell className="font-medium max-w-xs truncate">
-                      {scene.statement}
+                    <TableCell className="font-medium max-w-xs">
+                      <div className="space-y-0.5">
+                        {scene.statements?.map((s, i) => (
+                          <p key={i} className="truncate text-sm">{s}</p>
+                        ))}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">
@@ -213,7 +217,11 @@ export default function Scenes() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Scene Preview</DialogTitle>
-            <DialogDescription>{sceneToPreview?.statement}</DialogDescription>
+            <DialogDescription>
+              {sceneToPreview?.statements?.map((s, i) => (
+                <span key={i} className="block">{s}</span>
+              ))}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             {sceneToPreview?.image_url && (

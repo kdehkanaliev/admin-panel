@@ -123,7 +123,7 @@ export default function CreateScene() {
   // Step 2: Scene
   const [sceneFile, setSceneFile] = useState<File | null>(null);
   const [scenePreview, setScenePreview] = useState<string | null>(null);
-  const [statement, setStatement] = useState("");
+  const [statements, setStatements] = useState<string[]>([""]);
 
   // Step 3: Drop Zones
   const [dropZones, setDropZones] = useState<DropZone[]>([]);
@@ -265,7 +265,8 @@ export default function CreateScene() {
     }
     if (targetStep >= 2) {
       if (!sceneFile) return "Upload a scene background image.";
-      if (!statement.trim()) return "Enter a statement/instruction.";
+      const validStatements = statements.filter((s) => s.trim());
+      if (validStatements.length === 0) return "Add at least one statement/instruction.";
     }
     if (targetStep >= 3) {
       // Drop zones are optional to enter step 3, but required for step 4
@@ -310,7 +311,8 @@ export default function CreateScene() {
       setError("");
 
       const formData = new FormData();
-      formData.append("statement", statement.trim());
+      const validStatements = statements.filter((s) => s.trim()).map((s) => s.trim());
+      formData.append("statements", JSON.stringify(validStatements));
       formData.append("scene_image", sceneFile!);
 
       // Build objects_data and append object images in matching order
@@ -445,9 +447,9 @@ export default function CreateScene() {
       {step === 1 && (
         <Card>
           <CardHeader>
-            <CardTitle>Step 2: Scene Background & Statement</CardTitle>
+            <CardTitle>Step 2: Scene Background & Statements</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Upload the scene background image and write the instruction text.
+              Upload the scene background image and add instruction statements.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -469,14 +471,43 @@ export default function CreateScene() {
               )}
             </div>
 
-            <div>
-              <Label>Statement / Instruction</Label>
-              <Textarea
-                value={statement}
-                onChange={(e) => setStatement(e.target.value)}
-                placeholder="e.g., Place the apple on the table and the cat under the chair"
-                rows={3}
-              />
+            <div className="space-y-3">
+              <Label>Statements / Instructions</Label>
+              <p className="text-xs text-muted-foreground">
+                Add one or more instruction statements for this scene.
+              </p>
+              {statements.map((stmt, index) => (
+                <div key={index} className="flex gap-2">
+                  <Input
+                    value={stmt}
+                    onChange={(e) => {
+                      const updated = [...statements];
+                      updated[index] = e.target.value;
+                      setStatements(updated);
+                    }}
+                    placeholder={`e.g., Place the ${objects[index]?.name || "apple"} on the table`}
+                  />
+                  {statements.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        setStatements(statements.filter((_, i) => i !== index))
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setStatements([...statements, ""])}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Add Statement
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -635,12 +666,18 @@ export default function CreateScene() {
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Statement */}
+            {/* Statements */}
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-1">
-                Statement
+                Statements ({statements.filter((s) => s.trim()).length})
               </h4>
-              <p className="text-base">{statement}</p>
+              <ul className="list-disc list-inside space-y-1">
+                {statements
+                  .filter((s) => s.trim())
+                  .map((s, i) => (
+                    <li key={i} className="text-base">{s}</li>
+                  ))}
+              </ul>
             </div>
 
             {/* Objects */}
