@@ -27,6 +27,7 @@ import {
 interface SceneObjectEntry {
   id: string;
   name: string;
+  statement: string;
   file: File | null;
   preview: string | null;
 }
@@ -122,7 +123,6 @@ export default function CreateScene() {
   // Step 2: Scene
   const [sceneFile, setSceneFile] = useState<File | null>(null);
   const [scenePreview, setScenePreview] = useState<string | null>(null);
-  const [statements, setStatements] = useState<string[]>([""]);
 
   // Step 3: Drop Zones
   const [dropZones, setDropZones] = useState<DropZone[]>([]);
@@ -137,7 +137,7 @@ export default function CreateScene() {
   const addObject = () => {
     setObjects([
       ...objects,
-      { id: crypto.randomUUID(), name: "", file: null, preview: null },
+      { id: crypto.randomUUID(), name: "", statement: "", file: null, preview: null },
     ]);
   };
 
@@ -148,6 +148,10 @@ export default function CreateScene() {
 
   const updateObjectName = (id: string, name: string) => {
     setObjects(objects.map((o) => (o.id === id ? { ...o, name } : o)));
+  };
+
+  const updateObjectStatement = (id: string, statement: string) => {
+    setObjects(objects.map((o) => (o.id === id ? { ...o, statement } : o)));
   };
 
   const updateObjectFile = (id: string, file: File) => {
@@ -259,13 +263,12 @@ export default function CreateScene() {
       if (objects.length === 0) return "Add at least one object.";
       for (const obj of objects) {
         if (!obj.name.trim()) return `Object "${obj.id.slice(0, 4)}..." needs a name.`;
+        if (!obj.statement.trim()) return `Object "${obj.name || "unnamed"}" needs a statement.`;
         if (!obj.file) return `Object "${obj.name || "unnamed"}" needs an image.`;
       }
     }
     if (targetStep >= 2) {
       if (!sceneFile) return "Upload a scene background image.";
-      const validStatements = statements.filter((s) => s.trim());
-      if (validStatements.length === 0) return "Add at least one statement/instruction.";
     }
     if (targetStep >= 3) {
       // Drop zones are optional to enter step 3, but required for step 4
@@ -310,12 +313,13 @@ export default function CreateScene() {
       setError("");
 
       const formData = new FormData();
-      const validStatements = statements.filter((s) => s.trim()).map((s) => s.trim());
-      formData.append("statements", JSON.stringify(validStatements));
       formData.append("scene_image", sceneFile!);
 
-      // Build objects_data and append object images in matching order
-      const objectsData = objects.map((obj) => ({ name: obj.name.trim() }));
+      // Build objects_data with name and statement, append object images in matching order
+      const objectsData = objects.map((obj) => ({
+        name: obj.name.trim(),
+        statement: obj.statement.trim(),
+      }));
       formData.append("objects_data", JSON.stringify(objectsData));
 
       objects.forEach((obj) => {
@@ -413,6 +417,14 @@ export default function CreateScene() {
                     />
                   </div>
                   <div>
+                    <Label>Statement / Instruction</Label>
+                    <Input
+                      value={obj.statement}
+                      onChange={(e) => updateObjectStatement(obj.id, e.target.value)}
+                      placeholder={`e.g., Place the ${obj.name || "apple"} on the table`}
+                    />
+                  </div>
+                  <div>
                     <Label>Image</Label>
                     <Input
                       type="file"
@@ -446,9 +458,9 @@ export default function CreateScene() {
       {step === 1 && (
         <Card>
           <CardHeader>
-            <CardTitle>Step 2: Scene Background & Statements</CardTitle>
+            <CardTitle>Step 2: Scene Background</CardTitle>
             <p className="text-sm text-muted-foreground">
-              Upload the scene background image and add instruction statements.
+              Upload the scene background image.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -470,44 +482,6 @@ export default function CreateScene() {
               )}
             </div>
 
-            <div className="space-y-3">
-              <Label>Statements / Instructions</Label>
-              <p className="text-xs text-muted-foreground">
-                Add one or more instruction statements for this scene.
-              </p>
-              {statements.map((stmt, index) => (
-                <div key={index} className="flex gap-2">
-                  <Input
-                    value={stmt}
-                    onChange={(e) => {
-                      const updated = [...statements];
-                      updated[index] = e.target.value;
-                      setStatements(updated);
-                    }}
-                    placeholder={`e.g., Place the ${objects[index]?.name || "apple"} on the table`}
-                  />
-                  {statements.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() =>
-                        setStatements(statements.filter((_, i) => i !== index))
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setStatements([...statements, ""])}
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Add Statement
-              </Button>
-            </div>
           </CardContent>
         </Card>
       )}
@@ -665,39 +639,28 @@ export default function CreateScene() {
             </p>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Statements */}
-            <div>
-              <h4 className="text-sm font-medium text-muted-foreground mb-1">
-                Statements ({statements.filter((s) => s.trim()).length})
-              </h4>
-              <ul className="list-disc list-inside space-y-1">
-                {statements
-                  .filter((s) => s.trim())
-                  .map((s, i) => (
-                    <li key={i} className="text-base">{s}</li>
-                  ))}
-              </ul>
-            </div>
-
-            {/* Objects */}
+            {/* Objects with Statements */}
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">
                 Objects ({objects.length})
               </h4>
-              <div className="flex gap-3 flex-wrap">
+              <div className="space-y-2">
                 {objects.map((obj) => (
                   <div
                     key={obj.id}
-                    className="flex items-center gap-2 border rounded px-3 py-2"
+                    className="flex items-center gap-3 border rounded px-3 py-2"
                   >
                     {obj.preview && (
                       <img
                         src={obj.preview}
                         alt={obj.name}
-                        className="w-10 h-10 object-contain"
+                        className="w-10 h-10 object-contain flex-shrink-0"
                       />
                     )}
-                    <span className="text-sm font-medium">{obj.name}</span>
+                    <div>
+                      <span className="text-sm font-medium">{obj.name}</span>
+                      <p className="text-xs text-muted-foreground">{obj.statement}</p>
+                    </div>
                   </div>
                 ))}
               </div>

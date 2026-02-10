@@ -131,8 +131,8 @@ export default function Scenes() {
                     </TableCell>
                     <TableCell className="font-medium max-w-xs">
                       <div className="space-y-0.5">
-                        {scene.statements?.map((s, i) => (
-                          <p key={i} className="truncate text-sm">{s}</p>
+                        {scene.objects?.map((obj) => (
+                          <p key={obj._id} className="truncate text-sm">{obj.statement}</p>
                         ))}
                       </div>
                     </TableCell>
@@ -218,8 +218,8 @@ export default function Scenes() {
           <DialogHeader>
             <DialogTitle>Scene Preview</DialogTitle>
             <DialogDescription>
-              {sceneToPreview?.statements?.map((s, i) => (
-                <span key={i} className="block">{s}</span>
+              {sceneToPreview?.objects?.map((obj) => (
+                <span key={obj._id} className="block">{obj.statement}</span>
               ))}
             </DialogDescription>
           </DialogHeader>
@@ -265,7 +265,10 @@ export default function Scenes() {
                         alt={obj.name}
                         className="w-8 h-8 object-contain"
                       />
-                      <span className="text-sm">{obj.name}</span>
+                      <div>
+                        <span className="text-sm font-medium">{obj.name}</span>
+                        <p className="text-xs text-muted-foreground">{obj.statement}</p>
+                      </div>
                     </div>
                   ))}
                 </div>

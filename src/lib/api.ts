@@ -263,6 +263,7 @@ export interface GameType {
 export interface SceneObject {
   _id: string;
   name: string;
+  statement: string;
   image_url: string;
 }
 
@@ -276,7 +277,6 @@ export interface SceneDropZone {
 
 export interface Scene {
   _id: string;
-  statements: string[];
   image_url: string;
   objects: SceneObject[];
   drop_zones: SceneDropZone[];
