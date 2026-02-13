@@ -25,6 +25,7 @@ export const EditCourse: React.FC = () => {
     description: '',
     level: 1,
     difficulty: 'easy' as 'easy' | 'medium' | 'hard',
+    order: 1,
     duration: 0,
     introduction_text: '',
     isActive: true,
@@ -100,6 +101,7 @@ export const EditCourse: React.FC = () => {
         description: course.description,
         level: course.level,
         difficulty: course.difficulty,
+        order: course.order || 1,
         thumbnail: course.thumbnail,
         title_text_image: course.title_text_image || '',
         background_image: (course as any).background_image || '',
@@ -478,6 +480,7 @@ export const EditCourse: React.FC = () => {
       formDataToSend.append('description', formData.description);
       formDataToSend.append('level', formData.level.toString());
       formDataToSend.append('difficulty', formData.difficulty);
+      formDataToSend.append('order', formData.order.toString());
       formDataToSend.append('duration', formData.duration.toString());
       formDataToSend.append('introduction_text', formData.introduction_text);
       formDataToSend.append('isActive', formData.isActive.toString());
@@ -645,6 +648,21 @@ export const EditCourse: React.FC = () => {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="order">Order</Label>
+                <Input
+                  id="order"
+                  type="number"
+                  min="1"
+                  value={formData.order}
+                  onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 1 })}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">Sequential order for course unlocking</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="level">Level</Label>
                 <Input
                   id="level"
@@ -656,20 +674,6 @@ export const EditCourse: React.FC = () => {
                   required
                 />
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                required
-                rows={3}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="difficulty">Difficulty</Label>
                 <Select
@@ -684,17 +688,29 @@ export const EditCourse: React.FC = () => {
                   <option value="hard">Hard</option>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="duration">Duration (seconds)</Label>
-                <Input
-                  id="duration"
-                  type="number"
-                  min="0"
-                  value={formData.duration}
-                  onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value) })}
-                  required
-                />
-              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                required
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="duration">Duration (seconds)</Label>
+              <Input
+                id="duration"
+                type="number"
+                min="0"
+                value={formData.duration}
+                onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value) })}
+                required
+              />
             </div>
 
             <div className="space-y-2">

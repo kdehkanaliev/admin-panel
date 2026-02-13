@@ -132,6 +132,7 @@ export interface Course {
   description: string;
   level: number;
   difficulty: 'easy' | 'medium' | 'hard';
+  order: number;
   thumbnail: string;
   duration: number;
   introduction_video: string;
@@ -139,6 +140,7 @@ export interface Course {
   course_videos: CourseVideo[];
   games?: string[];
   isActive: boolean;
+  isLocked?: boolean;
   createdAt: string;
   updatedAt: string;
   title_text_image: string;
