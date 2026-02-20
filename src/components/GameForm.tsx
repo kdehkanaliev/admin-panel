@@ -71,11 +71,16 @@ export const GameForm: React.FC<GameFormProps> = ({
     setIsSubmitting(true);
 
     try {
+      // Sync game name into content.title for types that require it
+      const finalContent = (type === 'image_select' || type === 'rolling_select')
+        ? { ...content, title: name }
+        : content;
+
       const gameData: Partial<Game> = {
         name,
         type,
         difficulty,
-        content,
+        content: finalContent,
         correctAnswer,
         points,
       };
@@ -3502,18 +3507,6 @@ const RollingSelectForm: React.FC<{
         <CardDescription>Define items in a scrollable queue and steps that reference them</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Game Title */}
-        <div className="space-y-2">
-          <Label htmlFor="rolling-select-title">Game Title *</Label>
-          <Input
-            id="rolling-select-title"
-            value={content.title || ''}
-            onChange={(e) => setContent({ ...content, title: e.target.value })}
-            placeholder="e.g., Pick from Queue"
-            required
-          />
-        </div>
-
         {/* Items Pool */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -3718,18 +3711,6 @@ const ImageSelectForm: React.FC<{
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Game Title */}
-        <div className="space-y-2">
-          <Label htmlFor="image-select-title">Game Title *</Label>
-          <Input
-            id="image-select-title"
-            value={content.title || ''}
-            onChange={(e) => setContent({ ...content, title: e.target.value })}
-            placeholder="e.g., Word to Image"
-            required
-          />
-        </div>
-
         {/* Steps */}
         {steps.map((step: any, stepIndex: number) => (
           <div key={stepIndex} className="p-4 border rounded-lg space-y-4 bg-gray-50">
