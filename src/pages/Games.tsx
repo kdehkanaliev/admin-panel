@@ -1,30 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
-import type { Game } from '@/lib/api';
+import type { Game, GameType } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Plus, Pencil, Trash2, ArrowLeft } from 'lucide-react';
 
-const GAME_TYPES = [
-  { value: 'match_card', label: 'Match Card' },
-  { value: 'odd_one_out', label: 'Odd One Out' },
-  { value: 'write_letter', label: 'Write the Letter' },
-  { value: 'word_builder', label: 'Word Builder' },
-  { value: 'shadow_match', label: 'Shadow Match' },
-  { value: 'color_match', label: 'Color Match' },
-  { value: 'sort_it', label: 'Sort It' },
-  { value: 'look_and_find', label: 'Look & find' },
-  { value: 'matching_pairs', label: 'Matching Pairs' },
-  { value: 'squares', label: 'Vocabulary Squares' },
-  { value: 'true_false', label: 'True or False' },
-];
+// Format identifier to display label (e.g., "rolling_select" -> "Rolling Select")
+function formatIdentifier(identifier: string): string {
+  return identifier
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
 
 export const Games: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [games, setGames] = useState<Game[]>([]);
+  const [gameTypes, setGameTypes] = useState<GameType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters] = useState({
@@ -33,8 +28,26 @@ export const Games: React.FC = () => {
   });
 
   useEffect(() => {
+    if (filters.type === 'drag_and_drop') {
+      navigate('/scenes', { replace: true });
+      return;
+    }
+    loadGameTypes();
+  }, []);
+
+  useEffect(() => {
+    if (filters.type === 'drag_and_drop') return;
     loadGames();
   }, [filters]);
+
+  const loadGameTypes = async () => {
+    try {
+      const data = await api.gameTypes.getAll();
+      setGameTypes(data);
+    } catch {
+      // Silently fail - we'll use formatted identifier as fallback
+    }
+  };
 
   const loadGames = async () => {
     try {
@@ -81,7 +94,12 @@ export const Games: React.FC = () => {
     );
   }
 
-  const currentGameType = GAME_TYPES.find(t => t.value === filters.type);
+  const getTypeLabel = (identifier: string): string => {
+    const gt = gameTypes.find((t) => t.identifier === identifier);
+    return gt ? gt.name : formatIdentifier(identifier);
+  };
+
+  const currentTypeLabel = filters.type ? getTypeLabel(filters.type) : '';
 
   return (
     <div className="space-y-6">
@@ -98,11 +116,11 @@ export const Games: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">
-            {currentGameType ? `${currentGameType.label} Games` : 'Games'}
+            {currentTypeLabel ? `${currentTypeLabel} Games` : 'Games'}
           </h1>
           <p className="text-muted-foreground">
-            {currentGameType
-              ? `Manage ${currentGameType.label} game content`
+            {currentTypeLabel
+              ? `Manage ${currentTypeLabel} game content`
               : 'Manage game content across all types'
             }
           </p>
@@ -164,7 +182,7 @@ export const Games: React.FC = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>All "{currentGameType ? currentGameType.label : ''}" Games</CardTitle>
+          <CardTitle>All "{currentTypeLabel}" Games</CardTitle>
           <CardDescription>
             {games.length} game{games.length !== 1 ? 's' : ''} found
           </CardDescription>
@@ -187,7 +205,7 @@ export const Games: React.FC = () => {
                     {game.name || 'Untitled'}
                   </TableCell>
                   <TableCell>
-                    {GAME_TYPES.find((t) => t.value === game.type)?.label || game.type}
+                    {getTypeLabel(game.type)}
                   </TableCell>
                   <TableCell>
                     <span

@@ -61,7 +61,7 @@ export interface LoginResponse {
 export interface Game {
   _id: string;
   name: string;
-  type: 'match_card' | 'odd_one_out' | 'write_letter' | 'word_builder' | 'shadow_match' | 'color_match' | 'sort_it' | 'look_and_find' | 'matching_pairs' | 'squares' | 'true_false';
+  type: 'match_card' | 'odd_one_out' | 'write_letter' | 'word_builder' | 'shadow_match' | 'color_match' | 'sort_it' | 'look_and_find' | 'matching_pairs' | 'squares' | 'true_false' | 'image_select' | 'rolling_select';
   level?: number;
   difficulty: 'easy' | 'medium' | 'hard';
   content: any;

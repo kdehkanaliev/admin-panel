@@ -13,24 +13,9 @@ export const CreateGame: React.FC = () => {
   // Get type from URL parameter
   const typeParam = searchParams.get('type') as Game['type'] | null;
 
-  // Valid game types
-  const validTypes: Game['type'][] = [
-    'match_card',
-    'odd_one_out',
-    'write_letter',
-    'word_builder',
-    'shadow_match',
-    'color_match',
-    'sort_it',
-    'look_and_find',
-    'matching_pairs',
-    'squares',
-    'true_false'
-  ];
-
-  // Create initial data with type if valid
+  // Create initial data with type if provided
   const initialData: Partial<Game> | undefined =
-    typeParam && validTypes.includes(typeParam)
+    typeParam
       ? { type: typeParam }
       : undefined;
 

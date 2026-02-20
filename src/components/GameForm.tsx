@@ -22,6 +22,8 @@ const GAME_TYPES = [
   { value: 'matching_pairs', label: 'Matching Pairs' },
   { value: 'squares', label: 'Vocabulary Squares' },
   { value: 'true_false', label: 'True or False' },
+  { value: 'image_select', label: 'Image Select' },
+  { value: 'rolling_select', label: 'Rolling Select' },
 ];
 
 const DIFFICULTIES = [
@@ -261,6 +263,17 @@ function getInitialContent(type: Game['type']): any {
         instruction: '',
         items: [],
       };
+    case 'image_select':
+      return {
+        title: '',
+        steps: [],
+      };
+    case 'rolling_select':
+      return {
+        title: '',
+        items: [],
+        steps: [],
+      };
     default:
       return {};
   }
@@ -288,6 +301,10 @@ function getInitialCorrectAnswer(type: Game['type']): any {
       return { wordLocations: [] };
     case 'true_false':
       return { totalRequired: 0 };
+    case 'image_select':
+      return { totalSteps: 0 };
+    case 'rolling_select':
+      return { totalSteps: 0 };
     default:
       return {};
   }
@@ -325,6 +342,10 @@ function renderTypeSpecificForm(
       return <SquaresForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     case 'true_false':
       return <TrueFalseForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
+    case 'image_select':
+      return <ImageSelectForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
+    case 'rolling_select':
+      return <RollingSelectForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     default:
       return <div>Unknown game type</div>;
   }
@@ -3413,6 +3434,403 @@ const SquaresForm: React.FC<{
 };
 
 // True or False Form Component
+// Rolling Select Form Component
+const RollingSelectForm: React.FC<{
+  content: any;
+  setContent: (c: any) => void;
+  correctAnswer: any;
+  setCorrectAnswer: (a: any) => void;
+}> = ({ content, setContent, setCorrectAnswer }) => {
+  const items = content.items || [];
+  const steps = content.steps || [];
+
+  // Items management
+  const addItem = () => {
+    const newId = `item_${Date.now()}`;
+    const newItems = [...items, { id: newId, word: '', image_url: '', audio_url: '' }];
+    setContent({ ...content, items: newItems });
+  };
+
+  const removeItem = (index: number) => {
+    const removedId = items[index].id;
+    const newItems = [...items];
+    newItems.splice(index, 1);
+    // Remove steps referencing this item
+    const newSteps = steps
+      .filter((s: any) => s.target_item_id !== removedId)
+      .map((s: any, i: number) => ({ ...s, step: i + 1 }));
+    setContent({ ...content, items: newItems, steps: newSteps });
+    setCorrectAnswer({ totalSteps: newSteps.length });
+  };
+
+  const updateItem = (index: number, field: string, value: any) => {
+    const newItems = [...items];
+    newItems[index] = { ...newItems[index], [field]: value };
+    setContent({ ...content, items: newItems });
+  };
+
+  // Steps management
+  const addStep = () => {
+    const newStep = { step: steps.length + 1, target_item_id: items.length > 0 ? items[0].id : '' };
+    const newSteps = [...steps, newStep];
+    setContent({ ...content, steps: newSteps });
+    setCorrectAnswer({ totalSteps: newSteps.length });
+  };
+
+  const removeStep = (index: number) => {
+    const newSteps = [...steps];
+    newSteps.splice(index, 1);
+    newSteps.forEach((s: any, i: number) => { s.step = i + 1; });
+    setContent({ ...content, steps: newSteps });
+    setCorrectAnswer({ totalSteps: newSteps.length });
+  };
+
+  const updateStep = (index: number, value: string) => {
+    const newSteps = [...steps];
+    newSteps[index] = { ...newSteps[index], target_item_id: value };
+    setContent({ ...content, steps: newSteps });
+  };
+
+  React.useEffect(() => {
+    setCorrectAnswer({ totalSteps: steps.length });
+  }, [steps.length, setCorrectAnswer]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Rolling Select (Pick from Queue)</CardTitle>
+        <CardDescription>Define items in a scrollable queue and steps that reference them</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Game Title */}
+        <div className="space-y-2">
+          <Label htmlFor="rolling-select-title">Game Title *</Label>
+          <Input
+            id="rolling-select-title"
+            value={content.title || ''}
+            onChange={(e) => setContent({ ...content, title: e.target.value })}
+            placeholder="e.g., Pick from Queue"
+            required
+          />
+        </div>
+
+        {/* Items Pool */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="font-medium text-sm">Items Pool</h4>
+              <p className="text-xs text-muted-foreground">Define all items that appear in the rolling queue (min 2)</p>
+            </div>
+            <Button type="button" onClick={addItem} size="sm">
+              <Plus className="mr-2 h-4 w-4" />
+              Add Item
+            </Button>
+          </div>
+
+          {items.map((item: any, index: number) => (
+            <div key={item.id} className="p-4 border rounded-lg space-y-3 bg-gray-50">
+              <div className="flex items-center justify-between">
+                <h4 className="font-medium text-sm">Item {index + 1} <span className="text-xs text-muted-foreground font-mono">({item.id})</span></h4>
+                <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(index)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor={`item-${index}-word`}>Word *</Label>
+                <Input
+                  id={`item-${index}-word`}
+                  value={item.word}
+                  onChange={(e) => updateItem(index, 'word', e.target.value)}
+                  placeholder="e.g., apple"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <FileUpload
+                  label="Image *"
+                  value={item.image_url || ''}
+                  onChange={(val) => updateItem(index, 'image_url', val)}
+                  accept="image/*"
+                  id={`item-${index}-image`}
+                />
+                <FileUpload
+                  label="Audio (optional)"
+                  value={item.audio_url || ''}
+                  onChange={(val) => updateItem(index, 'audio_url', val)}
+                  accept="audio/*"
+                  id={`item-${index}-audio`}
+                />
+              </div>
+            </div>
+          ))}
+
+          {items.length === 0 && (
+            <p className="text-center text-muted-foreground py-4 text-sm">No items added yet. Add at least 2 items.</p>
+          )}
+        </div>
+
+        {/* Steps */}
+        <div className="space-y-4 border-t pt-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="font-medium text-sm">Steps</h4>
+              <p className="text-xs text-muted-foreground">Define the order of target items the user must pick</p>
+            </div>
+            <Button type="button" onClick={addStep} size="sm" disabled={items.length < 2}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Step
+            </Button>
+          </div>
+
+          {steps.map((step: any, index: number) => (
+            <div key={index} className="flex items-center gap-3 p-3 border rounded-lg bg-gray-50">
+              <span className="text-sm font-medium min-w-[60px]">Step {step.step}</span>
+              <Select
+                value={step.target_item_id}
+                onChange={(e) => updateStep(index, e.target.value)}
+                className="flex-1"
+              >
+                <option value="">Select target item...</option>
+                {items.map((item: any) => (
+                  <option key={item.id} value={item.id}>
+                    {item.word || item.id}
+                  </option>
+                ))}
+              </Select>
+              <Button type="button" variant="ghost" size="icon" onClick={() => removeStep(index)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+
+          {steps.length === 0 && items.length >= 2 && (
+            <p className="text-center text-muted-foreground py-4 text-sm">No steps added yet. Click "Add Step" to define the sequence.</p>
+          )}
+        </div>
+
+        {/* Summary */}
+        {(items.length > 0 || steps.length > 0) && (
+          <div className="border-t pt-4 bg-blue-50 p-4 rounded">
+            <div className="text-sm font-medium mb-2">Summary</div>
+            <div className="text-xs text-gray-600 space-y-1">
+              <div>Total Items: {items.length}</div>
+              <div>Total Steps: {steps.length}</div>
+              <div>Items: {items.map((i: any) => i.word).filter(Boolean).join(', ') || 'None'}</div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+// Image Select Form Component
+const ImageSelectForm: React.FC<{
+  content: any;
+  setContent: (c: any) => void;
+  correctAnswer: any;
+  setCorrectAnswer: (a: any) => void;
+}> = ({ content, setContent, setCorrectAnswer }) => {
+  const addStep = () => {
+    const steps = content.steps || [];
+    const newStep = {
+      step: steps.length + 1,
+      word: '',
+      audio_url: '',
+      images: [
+        { id: `img_${Date.now()}_1`, url: '', is_correct: true },
+        { id: `img_${Date.now()}_2`, url: '', is_correct: false },
+        { id: `img_${Date.now()}_3`, url: '', is_correct: false },
+        { id: `img_${Date.now()}_4`, url: '', is_correct: false },
+      ],
+    };
+    const newSteps = [...steps, newStep];
+    setContent({ ...content, steps: newSteps });
+    setCorrectAnswer({ totalSteps: newSteps.length });
+  };
+
+  const removeStep = (index: number) => {
+    const newSteps = [...content.steps];
+    newSteps.splice(index, 1);
+    // Re-number steps
+    newSteps.forEach((s: any, i: number) => { s.step = i + 1; });
+    setContent({ ...content, steps: newSteps });
+    setCorrectAnswer({ totalSteps: newSteps.length });
+  };
+
+  const updateStep = (index: number, field: string, value: any) => {
+    const newSteps = [...content.steps];
+    newSteps[index] = { ...newSteps[index], [field]: value };
+    setContent({ ...content, steps: newSteps });
+  };
+
+  const updateImage = (stepIndex: number, imageIndex: number, field: string, value: any) => {
+    const newSteps = [...content.steps];
+    const newImages = [...newSteps[stepIndex].images];
+    newImages[imageIndex] = { ...newImages[imageIndex], [field]: value };
+
+    // If setting is_correct to true, set all others to false
+    if (field === 'is_correct' && value === true) {
+      newImages.forEach((img: any, i: number) => {
+        if (i !== imageIndex) img.is_correct = false;
+      });
+    }
+
+    newSteps[stepIndex] = { ...newSteps[stepIndex], images: newImages };
+    setContent({ ...content, steps: newSteps });
+  };
+
+  const addImage = (stepIndex: number) => {
+    const newSteps = [...content.steps];
+    const newImages = [...newSteps[stepIndex].images, { id: `img_${Date.now()}`, url: '', is_correct: false }];
+    newSteps[stepIndex] = { ...newSteps[stepIndex], images: newImages };
+    setContent({ ...content, steps: newSteps });
+  };
+
+  const removeImage = (stepIndex: number, imageIndex: number) => {
+    const newSteps = [...content.steps];
+    const newImages = [...newSteps[stepIndex].images];
+    newImages.splice(imageIndex, 1);
+    newSteps[stepIndex] = { ...newSteps[stepIndex], images: newImages };
+    setContent({ ...content, steps: newSteps });
+  };
+
+  const steps = content.steps || [];
+
+  React.useEffect(() => {
+    setCorrectAnswer({ totalSteps: steps.length });
+  }, [steps.length, setCorrectAnswer]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle>Image Select (Word to Image)</CardTitle>
+            <CardDescription>Create steps where the user listens to/reads a word and selects the correct image</CardDescription>
+          </div>
+          <Button type="button" onClick={addStep} size="sm">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Step
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Game Title */}
+        <div className="space-y-2">
+          <Label htmlFor="image-select-title">Game Title *</Label>
+          <Input
+            id="image-select-title"
+            value={content.title || ''}
+            onChange={(e) => setContent({ ...content, title: e.target.value })}
+            placeholder="e.g., Word to Image"
+            required
+          />
+        </div>
+
+        {/* Steps */}
+        {steps.map((step: any, stepIndex: number) => (
+          <div key={stepIndex} className="p-4 border rounded-lg space-y-4 bg-gray-50">
+            <div className="flex items-center justify-between">
+              <h4 className="font-medium">Step {step.step}</h4>
+              <Button type="button" variant="ghost" size="icon" onClick={() => removeStep(stepIndex)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor={`step-${stepIndex}-word`}>Word *</Label>
+                <Input
+                  id={`step-${stepIndex}-word`}
+                  value={step.word}
+                  onChange={(e) => updateStep(stepIndex, 'word', e.target.value)}
+                  placeholder="e.g., apple"
+                  required
+                />
+              </div>
+
+              <FileUpload
+                label="Word Audio (optional)"
+                value={step.audio_url || ''}
+                onChange={(val) => updateStep(stepIndex, 'audio_url', val)}
+                accept="audio/*"
+                id={`step-${stepIndex}-audio`}
+              />
+            </div>
+
+            {/* Images */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>Image Options *</Label>
+                <Button type="button" variant="outline" size="sm" onClick={() => addImage(stepIndex)}>
+                  <Plus className="mr-1 h-3 w-3" />
+                  Add Image
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(step.images || []).map((img: any, imgIndex: number) => (
+                  <div key={img.id} className={`p-3 border rounded-lg space-y-2 ${img.is_correct ? 'border-green-500 bg-green-50' : 'bg-white'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">Image {imgIndex + 1}</span>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="radio"
+                            id={`step-${stepIndex}-img-${imgIndex}-correct`}
+                            name={`step-${stepIndex}-correct`}
+                            checked={img.is_correct}
+                            onChange={() => updateImage(stepIndex, imgIndex, 'is_correct', true)}
+                            className="w-4 h-4"
+                          />
+                          <Label htmlFor={`step-${stepIndex}-img-${imgIndex}-correct`} className="text-xs font-normal cursor-pointer">
+                            Correct
+                          </Label>
+                        </div>
+                        {step.images.length > 2 && (
+                          <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeImage(stepIndex, imgIndex)}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    <FileUpload
+                      label="Image *"
+                      value={img.url || ''}
+                      onChange={(val) => updateImage(stepIndex, imgIndex, 'url', val)}
+                      accept="image/*"
+                      id={`step-${stepIndex}-img-${imgIndex}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {steps.length === 0 && (
+          <p className="text-center text-muted-foreground py-8">No steps added yet. Click "Add Step" to start.</p>
+        )}
+
+        {/* Summary */}
+        {steps.length > 0 && (
+          <div className="border-t pt-4 bg-blue-50 p-4 rounded">
+            <div className="text-sm font-medium mb-2">Summary</div>
+            <div className="text-xs text-gray-600 space-y-1">
+              <div>Total Steps: {steps.length}</div>
+              <div>Words: {steps.map((s: any) => s.word).filter(Boolean).join(', ') || 'None'}</div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
 const TrueFalseForm: React.FC<{
   content: any;
   setContent: (c: any) => void;

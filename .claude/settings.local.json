@@ -12,7 +12,8 @@
       "Bash(wc:*)",
       "Bash(xargs:*)",
       "Bash(git -C /Users/habibulloxon/Code/ibrat/ibrat_kids_admin log --oneline -20)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "Bash(npx tsc:*)"
     ],
     "deny": [],
     "ask": []
