@@ -24,6 +24,7 @@ export const CreateCourse: React.FC = () => {
     level: 1,
     difficulty: 'easy' as 'easy' | 'medium' | 'hard',
     order: 1,
+    path: 1,
     duration: 0,
     introduction_text: '',
     isActive: true,
@@ -300,6 +301,7 @@ export const CreateCourse: React.FC = () => {
       formDataToSend.append('level', formData.level.toString());
       formDataToSend.append('difficulty', formData.difficulty);
       formDataToSend.append('order', formData.order.toString());
+      formDataToSend.append('path', formData.path.toString());
       formDataToSend.append('duration', formData.duration.toString());
       formDataToSend.append('introduction_text', formData.introduction_text);
       formDataToSend.append('isActive', formData.isActive.toString());
@@ -416,6 +418,21 @@ export const CreateCourse: React.FC = () => {
                   required
                 />
                 <p className="text-xs text-muted-foreground">Sequential order for course unlocking</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="path">Path</Label>
+                <Input
+                  id="path"
+                  type="number"
+                  min="1"
+                  value={formData.path}
+                  onChange={(e) => setFormData({ ...formData, path: parseInt(e.target.value) || 1 })}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">Path number for grouping courses</p>
               </div>
             </div>
 

@@ -133,6 +133,7 @@ export interface Course {
   level: number;
   difficulty: 'easy' | 'medium' | 'hard';
   order: number;
+  path: number;
   thumbnail: string;
   duration: number;
   introduction_video: string;
@@ -477,10 +478,11 @@ export const api = {
 
   // Courses
   courses: {
-    getAll: async (params?: { level?: number; difficulty?: string }): Promise<Course[]> => {
+    getAll: async (params?: { level?: number; difficulty?: string; path?: number }): Promise<Course[]> => {
       const queryParams = new URLSearchParams();
       if (params?.level) queryParams.append('level', params.level.toString());
       if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
+      if (params?.path) queryParams.append('path', params.path.toString());
 
       const response = await fetch(`${API_BASE_URL}/courses?${queryParams}`, {
         headers: getAuthHeader(),

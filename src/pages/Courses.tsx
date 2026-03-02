@@ -115,6 +115,7 @@ export const Courses: React.FC = () => {
             <TableHeader>
               <TableRow>
                 <TableHead>Order</TableHead>
+                <TableHead>Path</TableHead>
                 <TableHead>Title</TableHead>
                 <TableHead>Level</TableHead>
                 <TableHead>Difficulty</TableHead>
@@ -127,7 +128,7 @@ export const Courses: React.FC = () => {
             <TableBody>
               {courses.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center text-muted-foreground">
                     No courses found. Create your first course to get started.
                   </TableCell>
                 </TableRow>
@@ -135,6 +136,7 @@ export const Courses: React.FC = () => {
                 courses.map((course) => (
                   <TableRow key={course._id}>
                     <TableCell>{course.order}</TableCell>
+                    <TableCell>{course.path}</TableCell>
                     <TableCell className="font-medium">{course.title}</TableCell>
                     <TableCell>{course.level}</TableCell>
                     <TableCell>
