@@ -1,4 +1,5 @@
-const API_BASE_URL = 'https://ibratkids-production.up.railway.app/api';
+const API_BASE_URL =
+  "https://enthusiastic-vibrancy-production-5bac.up.railway.app/api";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -16,7 +17,7 @@ class ApiError extends Error {
 
   constructor(code: string, message: string, details?: any) {
     super(message);
-    this.name = 'ApiError';
+    this.name = "ApiError";
     this.code = code;
     this.details = details;
   }
@@ -27,9 +28,9 @@ async function handleResponse<T>(response: Response): Promise<T> {
 
   if (!data.success || !response.ok) {
     throw new ApiError(
-      data.error?.code || 'UNKNOWN_ERROR',
-      data.error?.message || 'An unknown error occurred',
-      data.error?.details
+      data.error?.code || "UNKNOWN_ERROR",
+      data.error?.message || "An unknown error occurred",
+      data.error?.details,
     );
   }
 
@@ -37,7 +38,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 function getAuthHeader(): HeadersInit {
-  const token = localStorage.getItem('auth_token');
+  const token = localStorage.getItem("auth_token");
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -61,9 +62,22 @@ export interface LoginResponse {
 export interface Game {
   _id: string;
   name: string;
-  type: 'match_card' | 'odd_one_out' | 'write_letter' | 'word_builder' | 'shadow_match' | 'color_match' | 'sort_it' | 'look_and_find' | 'matching_pairs' | 'squares' | 'true_false' | 'image_select' | 'rolling_select';
+  type:
+    | "match_card"
+    | "odd_one_out"
+    | "write_letter"
+    | "word_builder"
+    | "shadow_match"
+    | "color_match"
+    | "sort_it"
+    | "look_and_find"
+    | "matching_pairs"
+    | "squares"
+    | "true_false"
+    | "image_select"
+    | "rolling_select";
   level?: number;
-  difficulty: 'easy' | 'medium' | 'hard';
+  difficulty: "easy" | "medium" | "hard";
   content: any;
   correctAnswer: any;
   points: number;
@@ -110,7 +124,7 @@ export interface MatchingPair {
 }
 
 export interface MultipleChoiceTest {
-  type: 'multiple_choice';
+  type: "multiple_choice";
   question: string;
   options: string[];
   correct_answer: string;
@@ -118,7 +132,7 @@ export interface MultipleChoiceTest {
 }
 
 export interface MatchingTest {
-  type: 'matching';
+  type: "matching";
   question: string;
   pairs: MatchingPair[];
   points: number;
@@ -131,7 +145,7 @@ export interface Course {
   title: string;
   description: string;
   level: number;
-  difficulty: 'easy' | 'medium' | 'hard';
+  difficulty: "easy" | "medium" | "hard";
   order: number;
   path: number;
   thumbnail: string;
@@ -196,11 +210,11 @@ export interface TaskGap {
 
 export interface Task {
   _id: string;
-  type: 'assemble_sentence' | 'fill_in_gaps';
+  type: "assemble_sentence" | "fill_in_gaps";
   title: string;
   description: string;
   level: number;
-  difficulty: 'easy' | 'medium' | 'hard';
+  difficulty: "easy" | "medium" | "hard";
 
   // Fields for assemble_sentence type
   resultSentence?: string;
@@ -243,7 +257,16 @@ export interface ColoringBook {
   name: string;
   svgImage: string;
   finalResultAudio?: string;
-  theme: 'animals' | 'nature' | 'objects' | 'vehicles' | 'food' | 'people' | 'buildings' | 'toys' | 'other';
+  theme:
+    | "animals"
+    | "nature"
+    | "objects"
+    | "vehicles"
+    | "food"
+    | "people"
+    | "buildings"
+    | "toys"
+    | "other";
   thumbnail?: string;
   isActive: boolean;
   createdAt: string;
@@ -293,17 +316,22 @@ export const api = {
   // Auth
   login: async (email: string, password: string): Promise<LoginResponse> => {
     const response = await fetch(`${API_BASE_URL}/users/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
     return handleResponse<LoginResponse>(response);
   },
 
-  register: async (name: string, email: string, password: string, age: number): Promise<LoginResponse> => {
+  register: async (
+    name: string,
+    email: string,
+    password: string,
+    age: number,
+  ): Promise<LoginResponse> => {
     const response = await fetch(`${API_BASE_URL}/users`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, email, password, age }),
     });
     return handleResponse<LoginResponse>(response);
@@ -317,7 +345,7 @@ export const api = {
       });
       const users = await handleResponse<User[]>(response);
       // Normalize id to _id if backend returns id instead of _id
-      return users.map(user => ({
+      return users.map((user) => ({
         ...user,
         _id: user._id || (user as any).id,
       }));
@@ -335,11 +363,13 @@ export const api = {
       };
     },
 
-    create: async (userData: Partial<User> & { password: string }): Promise<LoginResponse> => {
+    create: async (
+      userData: Partial<User> & { password: string },
+    ): Promise<LoginResponse> => {
       const response = await fetch(`${API_BASE_URL}/users`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(userData),
@@ -349,9 +379,9 @@ export const api = {
 
     update: async (id: string, userData: Partial<User>): Promise<User> => {
       const response = await fetch(`${API_BASE_URL}/users/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(userData),
@@ -369,18 +399,23 @@ export const api = {
 
   // Games
   games: {
-    getAll: async (params?: { type?: string; level?: number; difficulty?: string }): Promise<Game[]> => {
+    getAll: async (params?: {
+      type?: string;
+      level?: number;
+      difficulty?: string;
+    }): Promise<Game[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.type) queryParams.append('type', params.type);
-      if (params?.level) queryParams.append('level', params.level.toString());
-      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
+      if (params?.type) queryParams.append("type", params.type);
+      if (params?.level) queryParams.append("level", params.level.toString());
+      if (params?.difficulty)
+        queryParams.append("difficulty", params.difficulty);
 
       const response = await fetch(`${API_BASE_URL}/games?${queryParams}`, {
         headers: getAuthHeader(),
       });
       const games = await handleResponse<Game[]>(response);
       // Normalize id to _id if backend returns id instead of _id
-      return games.map(game => ({
+      return games.map((game) => ({
         ...game,
         _id: game._id || (game as any).id,
       }));
@@ -398,12 +433,12 @@ export const api = {
       };
     },
 
-    create: async (gameData: Omit<Game, '_id'>): Promise<Game> => {
-      console.log("gameData: ", JSON.stringify(gameData))
+    create: async (gameData: Omit<Game, "_id">): Promise<Game> => {
+      console.log("gameData: ", JSON.stringify(gameData));
       const response = await fetch(`${API_BASE_URL}/games`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(gameData),
@@ -413,9 +448,9 @@ export const api = {
 
     update: async (id: string, gameData: Partial<Game>): Promise<Game> => {
       const response = await fetch(`${API_BASE_URL}/games/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(gameData),
@@ -425,31 +460,39 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/games/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
     },
 
-    getRandom: async (params?: { type?: string; level?: number }): Promise<Game> => {
+    getRandom: async (params?: {
+      type?: string;
+      level?: number;
+    }): Promise<Game> => {
       const queryParams = new URLSearchParams();
-      if (params?.type) queryParams.append('type', params.type);
-      if (params?.level) queryParams.append('level', params.level.toString());
+      if (params?.type) queryParams.append("type", params.type);
+      if (params?.level) queryParams.append("level", params.level.toString());
 
-      const response = await fetch(`${API_BASE_URL}/games/random?${queryParams}`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/games/random?${queryParams}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       return handleResponse<Game>(response);
     },
   },
 
   // Progress
   progress: {
-    submit: async (progressData: Omit<Progress, '_id' | 'createdAt'>): Promise<Progress> => {
+    submit: async (
+      progressData: Omit<Progress, "_id" | "createdAt">,
+    ): Promise<Progress> => {
       const response = await fetch(`${API_BASE_URL}/progress`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(progressData),
@@ -457,39 +500,53 @@ export const api = {
       return handleResponse<Progress>(response);
     },
 
-    getUserProgress: async (userId: string, params?: { limit?: number; gameType?: string }): Promise<Progress[]> => {
+    getUserProgress: async (
+      userId: string,
+      params?: { limit?: number; gameType?: string },
+    ): Promise<Progress[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.limit) queryParams.append('limit', params.limit.toString());
-      if (params?.gameType) queryParams.append('gameType', params.gameType);
+      if (params?.limit) queryParams.append("limit", params.limit.toString());
+      if (params?.gameType) queryParams.append("gameType", params.gameType);
 
-      const response = await fetch(`${API_BASE_URL}/progress/user/${userId}?${queryParams}`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/progress/user/${userId}?${queryParams}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       return handleResponse<Progress[]>(response);
     },
 
     getUserStats: async (userId: string): Promise<UserStats> => {
-      const response = await fetch(`${API_BASE_URL}/progress/user/${userId}/stats`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/progress/user/${userId}/stats`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       return handleResponse<UserStats>(response);
     },
   },
 
   // Courses
   courses: {
-    getAll: async (params?: { level?: number; difficulty?: string; path?: number }): Promise<Course[]> => {
+    getAll: async (params?: {
+      level?: number;
+      difficulty?: string;
+      path?: number;
+    }): Promise<Course[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.level) queryParams.append('level', params.level.toString());
-      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
-      if (params?.path) queryParams.append('path', params.path.toString());
+      if (params?.level) queryParams.append("level", params.level.toString());
+      if (params?.difficulty)
+        queryParams.append("difficulty", params.difficulty);
+      if (params?.path) queryParams.append("path", params.path.toString());
 
       const response = await fetch(`${API_BASE_URL}/courses?${queryParams}`, {
         headers: getAuthHeader(),
       });
       const courses = await handleResponse<Course[]>(response);
       // Normalize id to _id if backend returns id instead of _id
-      return courses.map(course => ({
+      return courses.map((course) => ({
         ...course,
         _id: course._id || (course as any).id,
       }));
@@ -509,7 +566,7 @@ export const api = {
 
     create: async (formData: FormData): Promise<Course> => {
       const response = await fetch(`${API_BASE_URL}/courses`, {
-        method: 'POST',
+        method: "POST",
         headers: getAuthHeader(),
         body: formData,
       });
@@ -518,7 +575,7 @@ export const api = {
 
     update: async (id: string, formData: FormData): Promise<Course> => {
       const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: getAuthHeader(),
         body: formData,
       });
@@ -527,7 +584,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/courses/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -541,7 +598,7 @@ export const api = {
         headers: getAuthHeader(),
       });
       const avatars = await handleResponse<Avatar[]>(response);
-      return avatars.map(avatar => ({
+      return avatars.map((avatar) => ({
         ...avatar,
         _id: avatar._id || (avatar as any).id,
       }));
@@ -558,11 +615,15 @@ export const api = {
       };
     },
 
-    create: async (avatarData: { name: string; imageUrl: string; pre_defined?: boolean }): Promise<Avatar> => {
+    create: async (avatarData: {
+      name: string;
+      imageUrl: string;
+      pre_defined?: boolean;
+    }): Promise<Avatar> => {
       const response = await fetch(`${API_BASE_URL}/avatars`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(avatarData),
@@ -570,11 +631,14 @@ export const api = {
       return handleResponse<Avatar>(response);
     },
 
-    update: async (id: string, avatarData: { name?: string; imageUrl?: string }): Promise<Avatar> => {
+    update: async (
+      id: string,
+      avatarData: { name?: string; imageUrl?: string },
+    ): Promise<Avatar> => {
       const response = await fetch(`${API_BASE_URL}/avatars/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(avatarData),
@@ -584,7 +648,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/avatars/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -595,13 +659,13 @@ export const api = {
   letters: {
     getAll: async (params?: { letter?: string }): Promise<Letter[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.letter) queryParams.append('letter', params.letter);
+      if (params?.letter) queryParams.append("letter", params.letter);
 
       const response = await fetch(`${API_BASE_URL}/letters?${queryParams}`, {
         headers: getAuthHeader(),
       });
       const letters = await handleResponse<Letter[]>(response);
-      return letters.map(letter => ({
+      return letters.map((letter) => ({
         ...letter,
         _id: letter._id || (letter as any).id,
       }));
@@ -618,11 +682,13 @@ export const api = {
       };
     },
 
-    create: async (letterData: Omit<Letter, '_id' | 'createdAt' | 'updatedAt'>): Promise<Letter> => {
+    create: async (
+      letterData: Omit<Letter, "_id" | "createdAt" | "updatedAt">,
+    ): Promise<Letter> => {
       const response = await fetch(`${API_BASE_URL}/letters`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(letterData),
@@ -630,11 +696,14 @@ export const api = {
       return handleResponse<Letter>(response);
     },
 
-    update: async (id: string, letterData: Partial<Letter>): Promise<Letter> => {
+    update: async (
+      id: string,
+      letterData: Partial<Letter>,
+    ): Promise<Letter> => {
       const response = await fetch(`${API_BASE_URL}/letters/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(letterData),
@@ -644,7 +713,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/letters/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -653,30 +722,44 @@ export const api = {
 
   // Tasks
   tasks: {
-    getAll: async (params?: { type?: string; level?: number; difficulty?: string; shuffle?: boolean }): Promise<Task[]> => {
+    getAll: async (params?: {
+      type?: string;
+      level?: number;
+      difficulty?: string;
+      shuffle?: boolean;
+    }): Promise<Task[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.type) queryParams.append('type', params.type);
-      if (params?.level) queryParams.append('level', params.level.toString());
-      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
-      if (params?.shuffle !== undefined) queryParams.append('shuffle', params.shuffle.toString());
+      if (params?.type) queryParams.append("type", params.type);
+      if (params?.level) queryParams.append("level", params.level.toString());
+      if (params?.difficulty)
+        queryParams.append("difficulty", params.difficulty);
+      if (params?.shuffle !== undefined)
+        queryParams.append("shuffle", params.shuffle.toString());
 
       const response = await fetch(`${API_BASE_URL}/tasks?${queryParams}`, {
         headers: getAuthHeader(),
       });
       const tasks = await handleResponse<Task[]>(response);
-      return tasks.map(task => ({
+      return tasks.map((task) => ({
         ...task,
         _id: task._id || (task as any).id,
       }));
     },
 
-    getById: async (id: string, params?: { shuffle?: boolean }): Promise<Task> => {
+    getById: async (
+      id: string,
+      params?: { shuffle?: boolean },
+    ): Promise<Task> => {
       const queryParams = new URLSearchParams();
-      if (params?.shuffle !== undefined) queryParams.append('shuffle', params.shuffle.toString());
+      if (params?.shuffle !== undefined)
+        queryParams.append("shuffle", params.shuffle.toString());
 
-      const response = await fetch(`${API_BASE_URL}/tasks/${id}?${queryParams}`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/tasks/${id}?${queryParams}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       const task = await handleResponse<Task>(response);
       return {
         ...task,
@@ -684,11 +767,13 @@ export const api = {
       };
     },
 
-    create: async (taskData: Omit<Task, '_id' | 'createdAt' | 'updatedAt' | 'createdBy'>): Promise<Task> => {
+    create: async (
+      taskData: Omit<Task, "_id" | "createdAt" | "updatedAt" | "createdBy">,
+    ): Promise<Task> => {
       const response = await fetch(`${API_BASE_URL}/tasks`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(taskData),
@@ -698,9 +783,9 @@ export const api = {
 
     update: async (id: string, taskData: Partial<Task>): Promise<Task> => {
       const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(taskData),
@@ -710,7 +795,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -724,7 +809,7 @@ export const api = {
         headers: getAuthHeader(),
       });
       const colors = await handleResponse<Color[]>(response);
-      return colors.map(color => ({
+      return colors.map((color) => ({
         ...color,
         _id: color._id || (color as any).id,
       }));
@@ -741,11 +826,15 @@ export const api = {
       };
     },
 
-    create: async (colorData: { name: string; hexCode: string; audio?: string }): Promise<Color> => {
+    create: async (colorData: {
+      name: string;
+      hexCode: string;
+      audio?: string;
+    }): Promise<Color> => {
       const response = await fetch(`${API_BASE_URL}/colors`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(colorData),
@@ -755,9 +844,9 @@ export const api = {
 
     update: async (id: string, colorData: Partial<Color>): Promise<Color> => {
       const response = await fetch(`${API_BASE_URL}/colors/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(colorData),
@@ -767,7 +856,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/colors/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -778,13 +867,16 @@ export const api = {
   coloringBooks: {
     getAll: async (params?: { theme?: string }): Promise<ColoringBook[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.theme) queryParams.append('theme', params.theme);
+      if (params?.theme) queryParams.append("theme", params.theme);
 
-      const response = await fetch(`${API_BASE_URL}/coloring-books?${queryParams}`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/coloring-books?${queryParams}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       const coloringBooks = await handleResponse<ColoringBook[]>(response);
-      return coloringBooks.map(book => ({
+      return coloringBooks.map((book) => ({
         ...book,
         _id: book._id || (book as any).id,
       }));
@@ -809,9 +901,9 @@ export const api = {
       thumbnail?: string;
     }): Promise<ColoringBook> => {
       const response = await fetch(`${API_BASE_URL}/coloring-books`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(bookData),
@@ -819,11 +911,14 @@ export const api = {
       return handleResponse<ColoringBook>(response);
     },
 
-    update: async (id: string, bookData: Partial<ColoringBook>): Promise<ColoringBook> => {
+    update: async (
+      id: string,
+      bookData: Partial<ColoringBook>,
+    ): Promise<ColoringBook> => {
       const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(bookData),
@@ -833,7 +928,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -847,7 +942,7 @@ export const api = {
         headers: getAuthHeader(),
       });
       const gameTypes = await handleResponse<GameType[]>(response);
-      return gameTypes.map(gameType => ({
+      return gameTypes.map((gameType) => ({
         ...gameType,
         _id: gameType._id || (gameType as any).id,
       }));
@@ -864,14 +959,21 @@ export const api = {
       };
     },
 
-    getGamesByType: async (id: string, params?: { difficulty?: string; level?: number }): Promise<Game[]> => {
+    getGamesByType: async (
+      id: string,
+      params?: { difficulty?: string; level?: number },
+    ): Promise<Game[]> => {
       const queryParams = new URLSearchParams();
-      if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
-      if (params?.level) queryParams.append('level', params.level.toString());
+      if (params?.difficulty)
+        queryParams.append("difficulty", params.difficulty);
+      if (params?.level) queryParams.append("level", params.level.toString());
 
-      const response = await fetch(`${API_BASE_URL}/game-types/${id}/games?${queryParams}`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/game-types/${id}/games?${queryParams}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       const result = await handleResponse<any>(response);
       // The API returns { gameType, identifier, count, data }
       return result.data || result;
@@ -884,9 +986,9 @@ export const api = {
       description?: string;
     }): Promise<GameType> => {
       const response = await fetch(`${API_BASE_URL}/game-types`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(gameTypeData),
@@ -894,11 +996,14 @@ export const api = {
       return handleResponse<GameType>(response);
     },
 
-    update: async (id: string, gameTypeData: Partial<GameType>): Promise<GameType> => {
+    update: async (
+      id: string,
+      gameTypeData: Partial<GameType>,
+    ): Promise<GameType> => {
       const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           ...getAuthHeader(),
         },
         body: JSON.stringify(gameTypeData),
@@ -908,7 +1013,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
@@ -917,10 +1022,14 @@ export const api = {
 
   // Scenes
   scenes: {
-    getAll: async (params?: { limit?: number; offset?: number }): Promise<{ data: Scene[]; total: number }> => {
+    getAll: async (params?: {
+      limit?: number;
+      offset?: number;
+    }): Promise<{ data: Scene[]; total: number }> => {
       const queryParams = new URLSearchParams();
-      if (params?.limit) queryParams.append('limit', params.limit.toString());
-      if (params?.offset) queryParams.append('offset', params.offset.toString());
+      if (params?.limit) queryParams.append("limit", params.limit.toString());
+      if (params?.offset)
+        queryParams.append("offset", params.offset.toString());
 
       const response = await fetch(`${API_BASE_URL}/scenes?${queryParams}`, {
         headers: getAuthHeader(),
@@ -934,9 +1043,12 @@ export const api = {
     },
 
     getById: async (id: string): Promise<Scene> => {
-      const response = await fetch(`${API_BASE_URL}/scenes/${id}?skipStarDeduction=true`, {
-        headers: getAuthHeader(),
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/scenes/${id}?skipStarDeduction=true`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
       const scene = await handleResponse<Scene>(response);
       return {
         ...scene,
@@ -946,7 +1058,7 @@ export const api = {
 
     create: async (formData: FormData): Promise<Scene> => {
       const response = await fetch(`${API_BASE_URL}/scenes`, {
-        method: 'POST',
+        method: "POST",
         headers: getAuthHeader(),
         body: formData,
       });
@@ -955,7 +1067,7 @@ export const api = {
 
     delete: async (id: string): Promise<void> => {
       const response = await fetch(`${API_BASE_URL}/scenes/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeader(),
       });
       return handleResponse<void>(response);
