@@ -1,5 +1,14 @@
-const API_BASE_URL =
+const PRODUCTION_API_BASE_URL =
   "https://enthusiastic-vibrancy-production-5bac.up.railway.app/api";
+const LOCAL_API_BASE_URL = "http://127.0.0.1:5001/api";
+const isLocalHost =
+  typeof window !== "undefined" &&
+  ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (isLocalHost ? LOCAL_API_BASE_URL : PRODUCTION_API_BASE_URL)
+).replace(/\/$/, "");
+const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, "");
 
 interface ApiResponse<T> {
   success: boolean;
@@ -73,6 +82,8 @@ export interface Game {
     | "look_and_find"
     | "matching_pairs"
     | "squares"
+    | "chain_word"
+    | "audio_choice"
     | "true_false"
     | "image_select"
     | "rolling_select";
@@ -111,11 +122,13 @@ export interface UserStats {
 
 // Course Types
 export interface CourseVideo {
+  _id?: string;
+  id?: string;
   title: string;
   description: string;
   video_url: string;
   tests: CourseTest[];
-  words?: string[];
+  words?: Array<string | { text: string; image?: string; audio?: string }>;
 }
 
 export interface MatchingPair {
@@ -275,14 +288,16 @@ export interface ColoringBook {
 
 // Game Type Types
 export interface GameType {
+  id?: string;
   _id: string;
   name: string;
   identifier: string;
   coverImage: string;
   description?: string;
   isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
+  isDynamic?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 // Scene Types
@@ -944,7 +959,7 @@ export const api = {
       const gameTypes = await handleResponse<GameType[]>(response);
       return gameTypes.map((gameType) => ({
         ...gameType,
-        _id: gameType._id || (gameType as any).id,
+        _id: gameType._id || gameType.id || gameType.identifier,
       }));
     },
 
@@ -955,7 +970,7 @@ export const api = {
       const gameType = await handleResponse<GameType>(response);
       return {
         ...gameType,
-        _id: gameType._id || (gameType as any).id,
+        _id: gameType._id || gameType.id || id,
       };
     },
 
@@ -1009,6 +1024,77 @@ export const api = {
         body: JSON.stringify(gameTypeData),
       });
       return handleResponse<GameType>(response);
+    },
+
+    updateCoverImage: async (
+      id: string,
+      coverImage?: File,
+    ): Promise<GameType> => {
+      const formData = new FormData();
+      if (coverImage) formData.append("coverImage", coverImage);
+
+      const response = await fetch(`${API_BASE_URL}/game-types/${id}/cover-image`, {
+        method: "PUT",
+        headers: getAuthHeader(),
+        body: formData,
+      });
+      const gameType = await handleResponse<GameType>(response);
+      return {
+        ...gameType,
+        _id: gameType._id || gameType.id || id,
+      };
+    },
+
+    uploadAudioChoiceWordImage: async (params: {
+      courseId: string;
+      videoId?: string;
+      videoIndex?: number;
+      word: string;
+      image: File;
+    }): Promise<{ courseId: string; videoId: string; word: any }> => {
+      const formData = new FormData();
+      formData.append("courseId", params.courseId);
+      if (params.videoId) formData.append("videoId", params.videoId);
+      if (params.videoIndex !== undefined) {
+        formData.append("videoIndex", String(params.videoIndex));
+      }
+      formData.append("word", params.word);
+      formData.append("image", params.image);
+
+      const response = await fetch(`${API_ROOT_URL}/game/audio-choice/word-image`, {
+        method: "PUT",
+        headers: getAuthHeader(),
+        body: formData,
+      });
+      return handleResponse<{ courseId: string; videoId: string; word: any }>(
+        response,
+      );
+    },
+
+    uploadAudioChoiceWordAudio: async (params: {
+      courseId: string;
+      videoId?: string;
+      videoIndex?: number;
+      word: string;
+      audio: File;
+    }): Promise<{ courseId: string; videoId: string; word: any }> => {
+      const formData = new FormData();
+      formData.append("courseId", params.courseId);
+      if (params.videoId) formData.append("videoId", params.videoId);
+      if (params.videoIndex !== undefined) {
+        formData.append("videoIndex", String(params.videoIndex));
+      }
+      formData.append("word", params.word);
+      formData.append("audio", params.audio);
+
+      const response = await fetch(`${API_ROOT_URL}/game/audio-choice/word-audio`, {
+        method: "PUT",
+        headers: getAuthHeader(),
+        body: formData,
+      });
+      return handleResponse<{ courseId: string; videoId: string; word: any }>(
+        response,
+      );
     },
 
     delete: async (id: string): Promise<void> => {

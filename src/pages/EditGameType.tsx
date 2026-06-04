@@ -67,6 +67,11 @@ export default function EditGameType() {
     const previewUrl = URL.createObjectURL(file);
     setImagePreview(previewUrl);
 
+    if (gameType?.isDynamic) {
+      setImageBase64(null);
+      return;
+    }
+
     // Convert to base64
     try {
       const result = await convertFileToBase64(file);
@@ -114,6 +119,12 @@ export default function EditGameType() {
     try {
       setIsSubmitting(true);
 
+      if (gameType?.isDynamic) {
+        await api.gameTypes.updateCoverImage(id, imageFile || undefined);
+        navigate('/game-types');
+        return;
+      }
+
       const gameTypeData: any = {
         name: name.trim(),
         identifier: identifier.trim(),
@@ -157,7 +168,7 @@ export default function EditGameType() {
   }
 
   return (
-    <div className="container mx-auto py-6 max-w-2xl">
+    <div className="container mx-auto py-6 max-w-5xl space-y-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold">Edit Game Type</h1>
         <Button variant="outline" onClick={() => navigate('/game-types')}>
@@ -168,6 +179,12 @@ export default function EditGameType() {
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-6">
           {error}
+        </div>
+      )}
+
+      {gameType.isDynamic && (
+        <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded mb-6">
+          This game type is served dynamically by the backend. You can update its cover image here.
         </div>
       )}
 
@@ -190,6 +207,7 @@ export default function EditGameType() {
                 placeholder="e.g., Match Card, Word Builder"
                 required
                 minLength={2}
+                disabled={gameType.isDynamic}
               />
               <p className="text-sm text-gray-500">Display name for the game type (minimum 2 characters)</p>
             </div>
@@ -207,6 +225,7 @@ export default function EditGameType() {
                 placeholder="e.g., match_card, word_builder"
                 required
                 pattern="^[a-z_]+$"
+                disabled={gameType.isDynamic}
               />
               <p className="text-sm text-gray-500">
                 Unique identifier using lowercase letters and underscores only (e.g., match_card)
@@ -256,7 +275,9 @@ export default function EditGameType() {
                 </div>
               )}
               <p className="text-sm text-gray-500">
-                {existingImageUrl
+                {gameType.isDynamic
+                  ? 'Upload a new image file to replace the dynamic game type cover'
+                  : existingImageUrl
                   ? 'Upload a new image file to replace the existing cover'
                   : 'Upload an image file for the game type cover'}
               </p>
@@ -273,6 +294,7 @@ export default function EditGameType() {
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="e.g., Match pairs of cards to find matching items"
                 rows={3}
+                disabled={gameType.isDynamic}
               />
               <p className="text-sm text-gray-500">
                 Brief description of what this game type involves
@@ -285,6 +307,7 @@ export default function EditGameType() {
                 id="isActive"
                 checked={isActive}
                 onCheckedChange={(checked) => setIsActive(checked === true)}
+                disabled={gameType.isDynamic}
               />
               <Label
                 htmlFor="isActive"
@@ -349,7 +372,11 @@ export default function EditGameType() {
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Updating...' : 'Update Game Type'}
+                {isSubmitting
+                  ? 'Updating...'
+                  : gameType.isDynamic
+                  ? 'Update Cover Image'
+                  : 'Update Game Type'}
               </Button>
             </div>
           </form>

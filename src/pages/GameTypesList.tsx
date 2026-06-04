@@ -147,15 +147,22 @@ export default function GameTypesList() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        className={
-                          gameType.isActive
-                            ? "bg-green-500 hover:bg-green-600"
-                            : "bg-red-500 hover:bg-red-600"
-                        }
-                      >
-                        {gameType.isActive ? "Active" : "Inactive"}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          className={
+                            gameType.isActive
+                              ? "bg-green-500 hover:bg-green-600"
+                              : "bg-red-500 hover:bg-red-600"
+                          }
+                        >
+                          {gameType.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                        {gameType.isDynamic && (
+                          <Badge className="bg-blue-500 hover:bg-blue-600">
+                            Dynamic
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
@@ -168,16 +175,18 @@ export default function GameTypesList() {
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => {
-                            setGameTypeToDelete(gameType);
-                            setDeleteDialogOpen(true);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {!gameType.isDynamic && (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => {
+                              setGameTypeToDelete(gameType);
+                              setDeleteDialogOpen(true);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

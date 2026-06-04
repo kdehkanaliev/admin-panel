@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
 import type { Game, GameType } from '@/lib/api';
+import { AudioChoiceRocketAssets } from '@/components/AudioChoiceRocketAssets';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Pencil, Trash2, ArrowLeft } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Plus, Pencil, Trash2, ArrowLeft, Image } from 'lucide-react';
 
 // Format identifier to display label (e.g., "rolling_select" -> "Rolling Select")
 function formatIdentifier(identifier: string): string {
@@ -15,6 +17,10 @@ function formatIdentifier(identifier: string): string {
     .join(' ');
 }
 
+const DYNAMIC_GAME_TYPES = new Set(['chain_word', 'audio_choice']);
+
+type DynamicGame = Game & { isDynamic?: boolean };
+
 export const Games: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -22,6 +28,7 @@ export const Games: React.FC = () => {
   const [gameTypes, setGameTypes] = useState<GameType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [assetDialogOpen, setAssetDialogOpen] = useState(false);
   const [filters] = useState({
     type: searchParams.get('type') || '',
     difficulty: '',
@@ -100,6 +107,10 @@ export const Games: React.FC = () => {
   };
 
   const currentTypeLabel = filters.type ? getTypeLabel(filters.type) : '';
+  const currentTypeIsDynamic = Boolean(filters.type && DYNAMIC_GAME_TYPES.has(filters.type));
+  const isDynamicGame = (game: DynamicGame) =>
+    Boolean(game.isDynamic || DYNAMIC_GAME_TYPES.has(game.type));
+  const isAudioChoiceGame = (game: Game) => game.type === 'audio_choice';
 
   return (
     <div className="space-y-6">
@@ -125,10 +136,17 @@ export const Games: React.FC = () => {
             }
           </p>
         </div>
-        <Button onClick={() => navigate(`/games/create${filters.type ? `?type=${filters.type}` : ''}`)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Game
-        </Button>
+        {currentTypeIsDynamic ? (
+          <Button onClick={() => navigate(`/game-types/edit/${filters.type}`)}>
+            <Pencil className="mr-2 h-4 w-4" />
+            Edit Game Type
+          </Button>
+        ) : (
+          <Button onClick={() => navigate(`/games/create${filters.type ? `?type=${filters.type}` : ''}`)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Game
+          </Button>
+        )}
       </div>
 
       {error && (
@@ -199,50 +217,78 @@ export const Games: React.FC = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {games.map((game) => (
-                <TableRow key={game._id}>
-                  <TableCell className="font-medium">
-                    {game.name || 'Untitled'}
-                  </TableCell>
-                  <TableCell>
-                    {getTypeLabel(game.type)}
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
-                        game.difficulty === 'easy'
-                          ? 'bg-green-100 text-green-700'
-                          : game.difficulty === 'medium'
-                          ? 'bg-yellow-100 text-yellow-700'
-                          : 'bg-red-100 text-red-700'
-                      }`}
-                    >
-                      {game.difficulty}
-                    </span>
-                  </TableCell>
-                  <TableCell>{game.points}</TableCell>
-                  <TableCell className="text-right space-x-2">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => navigate(`/games/edit/${game._id}`)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(game._id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {games.map((game) => {
+                const dynamicGame = isDynamicGame(game);
+
+                return (
+                  <TableRow key={game._id}>
+                    <TableCell className="font-medium">
+                      {game.name || 'Untitled'}
+                    </TableCell>
+                    <TableCell>
+                      {getTypeLabel(game.type)}
+                    </TableCell>
+                    <TableCell>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+                          game.difficulty === 'easy'
+                            ? 'bg-green-100 text-green-700'
+                            : game.difficulty === 'medium'
+                            ? 'bg-yellow-100 text-yellow-700'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
+                        {game.difficulty}
+                      </span>
+                    </TableCell>
+                    <TableCell>{game.points}</TableCell>
+                    <TableCell className="text-right space-x-2">
+                      {isAudioChoiceGame(game) && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Upload word image and audio"
+                          onClick={() => setAssetDialogOpen(true)}
+                        >
+                          <Image className="h-4 w-4" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => navigate(dynamicGame ? `/game-types/edit/${game.type}` : `/games/edit/${game._id}`)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      {!dynamicGame && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(game._id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={assetDialogOpen} onOpenChange={setAssetDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Rocket Word Assets</DialogTitle>
+            <DialogDescription>
+              Add images and audio for words used by the Audio Choice Rocket game.
+            </DialogDescription>
+          </DialogHeader>
+          <AudioChoiceRocketAssets />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

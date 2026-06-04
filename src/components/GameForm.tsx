@@ -21,6 +21,7 @@ const GAME_TYPES = [
   { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
   { value: 'squares', label: 'Vocabulary Squares' },
+  { value: 'chain_word', label: 'Chain Word' },
   { value: 'true_false', label: 'True or False' },
   { value: 'image_select', label: 'Image Select' },
   { value: 'rolling_select', label: 'Rolling Select' },
@@ -72,7 +73,7 @@ export const GameForm: React.FC<GameFormProps> = ({
 
     try {
       // Sync game name into content.title for types that require it
-      const finalContent = (type === 'image_select' || type === 'rolling_select')
+      const finalContent = (type === 'image_select' || type === 'rolling_select' || type === 'chain_word')
         ? { ...content, title: name }
         : content;
 
@@ -90,7 +91,7 @@ export const GameForm: React.FC<GameFormProps> = ({
       gameData.isActive = isActive;
 
       // Add random field for games that support shuffling (exclude matching_pairs and match_card)
-      if (type !== 'matching_pairs' && type !== 'match_card') {
+      if (type !== 'matching_pairs' && type !== 'match_card' && type !== 'chain_word') {
         gameData.random = random;
       }
 
@@ -200,7 +201,7 @@ export const GameForm: React.FC<GameFormProps> = ({
             </Label>
           </div>
 
-          {type !== 'matching_pairs' && type !== 'match_card' && (
+          {type !== 'matching_pairs' && type !== 'match_card' && type !== 'chain_word' && (
             <div className="flex items-center space-x-2">
               <input
                 id="random"
@@ -263,6 +264,14 @@ function getInitialContent(type: Game['type']): any {
         words: [],
         hintColor: '#FF5733',
       };
+    case 'chain_word':
+      return {
+        title: 'Chain Word Game',
+        mode: 'ai_word_chain',
+        playEndpoint: '/game/play',
+        resetEndpoint: '/game/reset',
+        requiresSessionId: true,
+      };
     case 'true_false':
       return {
         instruction: '',
@@ -304,6 +313,8 @@ function getInitialCorrectAnswer(type: Game['type']): any {
       return { pairs: [] };
     case 'squares':
       return { wordLocations: [] };
+    case 'chain_word':
+      return { type: 'dynamic' };
     case 'true_false':
       return { totalRequired: 0 };
     case 'image_select':
@@ -345,6 +356,8 @@ function renderTypeSpecificForm(
       return <MatchingPairsForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     case 'squares':
       return <SquaresForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
+    case 'chain_word':
+      return <ChainWordForm content={content} setContent={setContent} />;
     case 'true_false':
       return <TrueFalseForm content={content} setContent={setContent} correctAnswer={correctAnswer} setCorrectAnswer={setCorrectAnswer} />;
     case 'image_select':
@@ -3432,6 +3445,98 @@ const SquaresForm: React.FC<{
                 : 'Some words need paths'}
             </div>
           </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+type ChainWordContent = {
+  title?: string;
+  mode?: string;
+  playEndpoint?: string;
+  resetEndpoint?: string;
+  requiresSessionId?: boolean;
+};
+
+// Chain Word Form Component
+const ChainWordForm: React.FC<{
+  content: ChainWordContent;
+  setContent: (c: ChainWordContent) => void;
+}> = ({ content, setContent }) => {
+  const updateField = <K extends keyof ChainWordContent>(
+    field: K,
+    value: ChainWordContent[K],
+  ) => {
+    setContent({ ...content, [field]: value });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Chain Word Configuration</CardTitle>
+        <CardDescription>
+          Configure the dynamic AI word-chain game endpoints used by the backend.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="chain-title">Title *</Label>
+            <Input
+              id="chain-title"
+              value={content.title || ''}
+              onChange={(e) => updateField('title', e.target.value)}
+              placeholder="Chain Word Game"
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="chain-mode">Mode *</Label>
+            <Input
+              id="chain-mode"
+              value={content.mode || 'ai_word_chain'}
+              onChange={(e) => updateField('mode', e.target.value)}
+              placeholder="ai_word_chain"
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="chain-play-endpoint">Play Endpoint *</Label>
+            <Input
+              id="chain-play-endpoint"
+              value={content.playEndpoint || ''}
+              onChange={(e) => updateField('playEndpoint', e.target.value)}
+              placeholder="/game/play"
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="chain-reset-endpoint">Reset Endpoint *</Label>
+            <Input
+              id="chain-reset-endpoint"
+              value={content.resetEndpoint || ''}
+              onChange={(e) => updateField('resetEndpoint', e.target.value)}
+              placeholder="/game/reset"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center space-x-2">
+          <input
+            id="chain-requires-session"
+            type="checkbox"
+            checked={content.requiresSessionId ?? true}
+            onChange={(e) => updateField('requiresSessionId', e.target.checked)}
+            className="w-4 h-4 rounded border-gray-300"
+          />
+          <Label htmlFor="chain-requires-session" className="font-normal cursor-pointer">
+            Requires session ID
+          </Label>
         </div>
       </CardContent>
     </Card>

@@ -126,7 +126,11 @@ export const EditCourse: React.FC = () => {
       }));
 
       setCourseVideos(normalizedVideos);
-      setSelectedGameIds(course.games || []);
+      const gameIds = (course.games || []).map((game: any) => {
+        if (typeof game === 'string') return game;
+        return game._id || game.id;
+      }).filter(Boolean);
+      setSelectedGameIds(gameIds);
 
       // Extract task IDs - backend returns full task objects when populated
       const taskIds = (course.tasks || []).map((task: any) => {

@@ -19,6 +19,7 @@ const GAME_TYPES = [
   { value: 'look_and_find', label: 'Look & find' },
   { value: 'matching_pairs', label: 'Matching Pairs' },
   { value: 'squares', label: 'Vocabulary Squares' },
+  { value: 'chain_word', label: 'Chain Word' },
   { value: 'true_false', label: 'True or False' },
 ];
 
