@@ -1,6 +1,6 @@
 const PRODUCTION_API_BASE_URL =
   "https://enthusiastic-vibrancy-production-5bac.up.railway.app/api";
-const LOCAL_API_BASE_URL = "http://127.0.0.1:5001/api";
+const LOCAL_API_BASE_URL = "http://127.0.0.1:3000/api";
 const isLocalHost =
   typeof window !== "undefined" &&
   ["localhost", "127.0.0.1"].includes(window.location.hostname);

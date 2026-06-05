@@ -6,8 +6,7 @@ import { AudioChoiceRocketAssets } from '@/components/AudioChoiceRocketAssets';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Plus, Pencil, Trash2, ArrowLeft, Image } from 'lucide-react';
+import { Plus, Pencil, Trash2, ArrowLeft } from 'lucide-react';
 
 // Format identifier to display label (e.g., "rolling_select" -> "Rolling Select")
 function formatIdentifier(identifier: string): string {
@@ -28,7 +27,6 @@ export const Games: React.FC = () => {
   const [gameTypes, setGameTypes] = useState<GameType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
-  const [assetDialogOpen, setAssetDialogOpen] = useState(false);
   const [filters] = useState({
     type: searchParams.get('type') || '',
     difficulty: '',
@@ -57,6 +55,12 @@ export const Games: React.FC = () => {
   };
 
   const loadGames = async () => {
+    if (filters.type === 'audio_choice') {
+      setGames([]);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       setIsLoading(true);
       setError('');
@@ -110,7 +114,32 @@ export const Games: React.FC = () => {
   const currentTypeIsDynamic = Boolean(filters.type && DYNAMIC_GAME_TYPES.has(filters.type));
   const isDynamicGame = (game: DynamicGame) =>
     Boolean(game.isDynamic || DYNAMIC_GAME_TYPES.has(game.type));
-  const isAudioChoiceGame = (game: Game) => game.type === 'audio_choice';
+
+  if (filters.type === 'audio_choice') {
+    return (
+      <div className="space-y-6">
+        <Button
+          variant="ghost"
+          onClick={() => navigate('/games/types')}
+          className="mb-2"
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Game Types
+        </Button>
+
+        <div>
+          <h1 className="text-3xl font-bold">
+            {currentTypeLabel ? `${currentTypeLabel} Games` : 'Audio Choice Rocket Games'}
+          </h1>
+          <p className="text-muted-foreground">
+            Manage Audio Choice Rocket word images and audio
+          </p>
+        </div>
+
+        <AudioChoiceRocketAssets />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -243,16 +272,6 @@ export const Games: React.FC = () => {
                     </TableCell>
                     <TableCell>{game.points}</TableCell>
                     <TableCell className="text-right space-x-2">
-                      {isAudioChoiceGame(game) && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title="Upload word image and audio"
-                          onClick={() => setAssetDialogOpen(true)}
-                        >
-                          <Image className="h-4 w-4" />
-                        </Button>
-                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -277,18 +296,6 @@ export const Games: React.FC = () => {
           </Table>
         </CardContent>
       </Card>
-
-      <Dialog open={assetDialogOpen} onOpenChange={setAssetDialogOpen}>
-        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Rocket Word Assets</DialogTitle>
-            <DialogDescription>
-              Add images and audio for words used by the Audio Choice Rocket game.
-            </DialogDescription>
-          </DialogHeader>
-          <AudioChoiceRocketAssets />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };

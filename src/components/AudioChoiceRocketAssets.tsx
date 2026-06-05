@@ -255,7 +255,7 @@ export const AudioChoiceRocketAssets = () => {
               </div>
             )}
 
-            {selectedWords.map((word, index) => {
+            {selectedWords.map((word) => {
               const imageKey = `image:${word.key}`;
               const audioKey = `audio:${word.key}`;
 
@@ -263,10 +263,7 @@ export const AudioChoiceRocketAssets = () => {
                 <Card key={word.key} className="border-2">
                   <CardHeader>
                     <div className="flex items-center justify-between gap-4">
-                      <CardTitle className="text-lg">Word #{index + 1}</CardTitle>
-                      <div className="rounded-md bg-muted px-3 py-1 text-sm font-semibold">
-                        {word.text}
-                      </div>
+                      <CardTitle className="text-lg">{word.text}</CardTitle>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
