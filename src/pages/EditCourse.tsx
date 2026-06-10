@@ -72,6 +72,7 @@ export const EditCourse: React.FC = () => {
   const [editingVideoData, setEditingVideoData] = useState({
     title: '',
     description: '',
+    words: [] as NonNullable<CourseVideo['words']>,
     newVideoFile: null as File | null,
     cropStartSecond: '' as number | '',
     cropEndSecond: '' as number | '',
@@ -378,6 +379,7 @@ export const EditCourse: React.FC = () => {
     setEditingVideoData({
       title: video.title,
       description: video.description,
+      words: video.words || [],
       newVideoFile: null,
       cropStartSecond: '',
       cropEndSecond: '',
@@ -390,6 +392,7 @@ export const EditCourse: React.FC = () => {
     setEditingVideoData({
       title: '',
       description: '',
+      words: [],
       newVideoFile: null,
       cropStartSecond: '',
       cropEndSecond: '',
@@ -407,6 +410,7 @@ export const EditCourse: React.FC = () => {
       ...video,
       title: editingVideoData.title,
       description: editingVideoData.description,
+      words: editingVideoData.words,
     };
 
     // If a new video file was selected, track it for replacement along with crop data
@@ -1160,6 +1164,31 @@ export const EditCourse: React.FC = () => {
                               placeholder="Video description"
                               rows={2}
                             />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label>Words</Label>
+                            {editingVideoData.words.length > 0 ? (
+                              <div className="space-y-2">
+                                {editingVideoData.words.map((word, wordIndex) => (
+                                  <Input
+                                    key={wordIndex}
+                                    value={typeof word === 'string' ? word : word.text}
+                                    onChange={(e) => {
+                                      const words = [...editingVideoData.words];
+                                      words[wordIndex] =
+                                        typeof word === 'string'
+                                          ? e.target.value
+                                          : { ...word, text: e.target.value };
+                                      setEditingVideoData(prev => ({ ...prev, words }));
+                                    }}
+                                    placeholder="Word or phrase"
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">No words added</p>
+                            )}
                           </div>
 
                           <div className="space-y-2">
