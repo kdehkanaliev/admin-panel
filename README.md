@@ -24,7 +24,7 @@ A modern admin panel for managing the Koko educational platform. Built with Reac
 - npm or yarn
 - Backend API running on `http://localhost:6982`
 
-## Installation
+## Installation.
 
 1. Install dependencies:
 ```bash
