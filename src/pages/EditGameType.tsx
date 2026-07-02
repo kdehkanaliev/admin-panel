@@ -25,6 +25,8 @@ export default function EditGameType() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [existingAudioUrl, setExistingAudioUrl] = useState<string | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -44,11 +46,24 @@ export default function EditGameType() {
       setIsActive(data.isActive);
       setExistingImageUrl(data.coverImage);
       setImagePreview(data.coverImage);
+      setExistingAudioUrl(data.audio || null);
     } catch (err: any) {
       setError(err.message || 'Failed to load game type');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleAudioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('audio/')) {
+      setError('Please select a valid audio file');
+      return;
+    }
+
+    setAudioFile(file);
   };
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,7 +135,14 @@ export default function EditGameType() {
       setIsSubmitting(true);
 
       if (gameType?.isDynamic) {
-        await api.gameTypes.updateCoverImage(id, imageFile || undefined);
+        if (imageFile) {
+          await api.gameTypes.updateCoverImage(id, imageFile);
+        }
+
+        if (gameType.identifier === 'car_game' && audioFile) {
+          await api.gameTypes.updateCarGameAudio(audioFile);
+        }
+
         navigate('/game-types');
         return;
       }
@@ -184,7 +206,7 @@ export default function EditGameType() {
 
       {gameType.isDynamic && (
         <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded mb-6">
-          This game type is served dynamically by the backend. You can update its cover image here.
+          This game type is served dynamically by the backend. You can update its assets here.
         </div>
       )}
 
@@ -282,6 +304,33 @@ export default function EditGameType() {
                   : 'Upload an image file for the game type cover'}
               </p>
             </div>
+
+            {gameType.identifier === 'car_game' && (
+              <div className="space-y-2">
+                <Label htmlFor="carAudio">
+                  Car Sound Audio <span className="text-gray-400">(Optional)</span>
+                </Label>
+                {existingAudioUrl && !audioFile && (
+                  <div className="rounded-md border p-3">
+                    <audio controls src={existingAudioUrl} className="w-full" />
+                  </div>
+                )}
+                <Input
+                  id="carAudio"
+                  type="file"
+                  accept="audio/*"
+                  onChange={handleAudioChange}
+                />
+                {audioFile && (
+                  <p className="text-sm text-green-600">
+                    New audio selected: {audioFile.name}
+                  </p>
+                )}
+                <p className="text-sm text-gray-500">
+                  Upload the engine or driving sound used by the Car Game.
+                </p>
+              </div>
+            )}
 
             {/* Description */}
             <div className="space-y-2">

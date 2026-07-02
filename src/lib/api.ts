@@ -294,6 +294,7 @@ export interface GameType {
   name: string;
   identifier: string;
   coverImage: string;
+  audio?: string;
   description?: string;
   isActive: boolean;
   isDynamic?: boolean;
@@ -308,6 +309,7 @@ const DYNAMIC_GAME_TYPES: GameType[] = [
     name: "Chain Word Game",
     identifier: "chain_word",
     coverImage: "",
+    audio: "",
     description: "AI-powered English word chain game",
     isActive: true,
     isDynamic: true,
@@ -318,6 +320,7 @@ const DYNAMIC_GAME_TYPES: GameType[] = [
     name: "Audio Choice Rocket",
     identifier: "audio_choice",
     coverImage: "",
+    audio: "",
     description: "Audio-based rocket lane selection game",
     isActive: true,
     isDynamic: true,
@@ -328,6 +331,7 @@ const DYNAMIC_GAME_TYPES: GameType[] = [
     name: "Car Game",
     identifier: "car_game",
     coverImage: "",
+    audio: "",
     description: "Car game using greetings and food words",
     isActive: true,
     isDynamic: true,
@@ -1103,6 +1107,36 @@ export const api = {
         if (
           fallback &&
           !coverImage &&
+          error instanceof ApiError &&
+          error.code === "NOT_FOUND"
+        ) {
+          return fallback;
+        }
+
+        throw error;
+      }
+    },
+
+    updateCarGameAudio: async (
+      audio?: File,
+    ): Promise<GameType> => {
+      const formData = new FormData();
+      if (audio) formData.append("audio", audio);
+
+      const response = await fetch(`${API_BASE_URL}/game-types/car_game/audio`, {
+        method: "PUT",
+        headers: getAuthHeader(),
+        body: formData,
+      });
+
+      try {
+        return normalizeGameType(await handleResponse<GameType>(response));
+      } catch (error) {
+        const fallback = getDynamicGameTypeFallback("car_game");
+
+        if (
+          fallback &&
+          !audio &&
           error instanceof ApiError &&
           error.code === "NOT_FOUND"
         ) {
