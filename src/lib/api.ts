@@ -84,6 +84,7 @@ export interface Game {
     | "squares"
     | "chain_word"
     | "audio_choice"
+    | "car_game"
     | "true_false"
     | "image_select"
     | "rolling_select";
@@ -299,6 +300,49 @@ export interface GameType {
   createdAt?: string;
   updatedAt?: string;
 }
+
+const DYNAMIC_GAME_TYPES: GameType[] = [
+  {
+    id: "chain_word",
+    _id: "chain_word",
+    name: "Chain Word Game",
+    identifier: "chain_word",
+    coverImage: "",
+    description: "AI-powered English word chain game",
+    isActive: true,
+    isDynamic: true,
+  },
+  {
+    id: "audio_choice",
+    _id: "audio_choice",
+    name: "Audio Choice Rocket",
+    identifier: "audio_choice",
+    coverImage: "",
+    description: "Audio-based rocket lane selection game",
+    isActive: true,
+    isDynamic: true,
+  },
+  {
+    id: "car_game",
+    _id: "car_game",
+    name: "Car Game",
+    identifier: "car_game",
+    coverImage: "",
+    description: "Car game using greetings and food words",
+    isActive: true,
+    isDynamic: true,
+  },
+];
+
+const getDynamicGameTypeFallback = (id: string) =>
+  DYNAMIC_GAME_TYPES.find(
+    (gameType) => gameType.id === id || gameType.identifier === id,
+  );
+
+const normalizeGameType = (gameType: GameType): GameType => ({
+  ...gameType,
+  _id: gameType._id || gameType.id || gameType.identifier,
+});
 
 // Scene Types
 export interface SceneObject {
@@ -957,21 +1001,33 @@ export const api = {
         headers: getAuthHeader(),
       });
       const gameTypes = await handleResponse<GameType[]>(response);
-      return gameTypes.map((gameType) => ({
-        ...gameType,
-        _id: gameType._id || gameType.id || gameType.identifier,
-      }));
+      const normalizedGameTypes = gameTypes.map(normalizeGameType);
+      const existingIdentifiers = new Set(
+        normalizedGameTypes.map((gameType) => gameType.identifier),
+      );
+      const missingDynamicGameTypes = DYNAMIC_GAME_TYPES.filter(
+        (gameType) => !existingIdentifiers.has(gameType.identifier),
+      );
+
+      return [...normalizedGameTypes, ...missingDynamicGameTypes];
     },
 
     getById: async (id: string): Promise<GameType> => {
       const response = await fetch(`${API_BASE_URL}/game-types/${id}`, {
         headers: getAuthHeader(),
       });
-      const gameType = await handleResponse<GameType>(response);
-      return {
-        ...gameType,
-        _id: gameType._id || gameType.id || id,
-      };
+
+      try {
+        return normalizeGameType(await handleResponse<GameType>(response));
+      } catch (error) {
+        const fallback = getDynamicGameTypeFallback(id);
+
+        if (fallback && error instanceof ApiError && error.code === "NOT_FOUND") {
+          return fallback;
+        }
+
+        throw error;
+      }
     },
 
     getGamesByType: async (
@@ -1038,11 +1094,23 @@ export const api = {
         headers: getAuthHeader(),
         body: formData,
       });
-      const gameType = await handleResponse<GameType>(response);
-      return {
-        ...gameType,
-        _id: gameType._id || gameType.id || id,
-      };
+
+      try {
+        return normalizeGameType(await handleResponse<GameType>(response));
+      } catch (error) {
+        const fallback = getDynamicGameTypeFallback(id);
+
+        if (
+          fallback &&
+          !coverImage &&
+          error instanceof ApiError &&
+          error.code === "NOT_FOUND"
+        ) {
+          return fallback;
+        }
+
+        throw error;
+      }
     },
 
     uploadAudioChoiceWordImage: async (params: {

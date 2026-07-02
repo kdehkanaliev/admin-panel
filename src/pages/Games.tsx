@@ -16,7 +16,7 @@ function formatIdentifier(identifier: string): string {
     .join(' ');
 }
 
-const DYNAMIC_GAME_TYPES = new Set(['chain_word', 'audio_choice']);
+const DYNAMIC_GAME_TYPES = new Set(['chain_word', 'audio_choice', 'car_game']);
 
 type DynamicGame = Game & { isDynamic?: boolean };
 

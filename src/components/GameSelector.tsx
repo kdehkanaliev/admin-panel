@@ -20,6 +20,7 @@ const GAME_TYPES = [
   { value: 'matching_pairs', label: 'Matching Pairs' },
   { value: 'squares', label: 'Vocabulary Squares' },
   { value: 'chain_word', label: 'Chain Word' },
+  { value: 'car_game', label: 'Car Game' },
   { value: 'true_false', label: 'True or False' },
 ];
 
