@@ -16,7 +16,7 @@ A modern admin panel for managing the Koko educational platform. Built with Reac
   - Look & find
 - **Authentication**: Secure login system with JWT
 - **Responsive Design**: Mobile-friendly interface
-- **Modern UI**: Built with shadcn/ui components and Tailwind CSS
+- **Modern UI**: Built with shadcn/ui components and Tailwind CSS.
 
 ## Prerequisites
 
