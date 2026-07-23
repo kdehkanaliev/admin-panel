@@ -15,6 +15,7 @@ import {
   Paintbrush,
   Layers,
   GripHorizontal,
+  BarChart3,
 } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 
@@ -31,6 +32,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { name: "Users", href: "/users", icon: Users },
     { name: "Games", href: "/games/types", icon: Gamepad2 },
     { name: "Game Types", href: "/game-types", icon: Layers },
+    { name: "Game Stats", href: "/game-types/stats", icon: BarChart3 },
     { name: "Courses", href: "/courses", icon: BookOpen },
     { name: "Letters", href: "/letters", icon: Type },
     { name: "Tasks", href: "/tasks", icon: ListTodo },

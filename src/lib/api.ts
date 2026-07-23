@@ -1206,6 +1206,40 @@ export const api = {
       });
       return handleResponse<void>(response);
     },
+
+    getStatistics: async (): Promise<
+      Array<{ id: string; name: string; identifier: string; opens: number }>
+    > => {
+      const response = await fetch(`${API_BASE_URL}/game-types/statistics`, {
+        headers: getAuthHeader(),
+      });
+      return handleResponse<
+        Array<{ id: string; name: string; identifier: string; opens: number }>
+      >(response);
+    },
+
+    getDailyStatistics: async (params?: {
+      from?: string;
+      to?: string;
+      identifier?: string;
+    }): Promise<
+      Array<{ identifier: string; date: string; count: number }>
+    > => {
+      const queryParams = new URLSearchParams();
+      if (params?.from) queryParams.append("from", params.from);
+      if (params?.to) queryParams.append("to", params.to);
+      if (params?.identifier) queryParams.append("identifier", params.identifier);
+
+      const response = await fetch(
+        `${API_BASE_URL}/game-types/statistics/daily?${queryParams}`,
+        {
+          headers: getAuthHeader(),
+        },
+      );
+      return handleResponse<
+        Array<{ identifier: string; date: string; count: number }>
+      >(response);
+    },
   },
 
   // Scenes
