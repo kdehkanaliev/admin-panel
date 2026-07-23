@@ -20,7 +20,7 @@ A modern admin panel for managing the Koko educational platform. Built with Reac
 
 ## Prerequisites
 
-- Node.js (v16 or higher)
+- Node.js (v16 or higher)...
 - npm or yarn
 - Backend API running on `http://localhost:6982`
 
