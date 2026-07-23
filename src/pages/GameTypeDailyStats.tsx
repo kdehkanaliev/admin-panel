@@ -21,17 +21,17 @@ import {
 import { api } from '@/lib/api';
 import { BarChart3, Calendar, Loader2, RefreshCw, TrendingUp } from 'lucide-react';
 
-interface DailyStat {
-  identifier: string;
-  date: string;
-  count: number;
-}
-
 interface TotalStat {
   id: string;
   name: string;
   identifier: string;
   opens: number;
+}
+
+interface DailyEntry {
+  identifier: string;
+  date: string;
+  count: number;
 }
 
 function formatNumber(value: number): string {
@@ -49,12 +49,10 @@ function getDaysAgo(days: number): string {
 }
 
 export const GameTypeDailyStats: React.FC = () => {
+  const [totalStats, setTotalStats] = useState<TotalStat[]>([]);
+  const [dailyStats, setDailyStats] = useState<DailyEntry[]>([]);
   const [from, setFrom] = useState(getDaysAgo(30));
   const [to, setTo] = useState(getToday());
-  const [identifierFilter, setIdentifierFilter] = useState('');
-
-  const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
-  const [totalStats, setTotalStats] = useState<TotalStat[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,17 +61,13 @@ export const GameTypeDailyStats: React.FC = () => {
       setIsLoading(true);
       setError(null);
 
-      const [daily, totals] = await Promise.all([
-        api.gameTypes.getDailyStatistics({
-          from,
-          to,
-          identifier: identifierFilter || undefined,
-        }),
+      const [totals, daily] = await Promise.all([
         api.gameTypes.getStatistics(),
+        api.gameTypes.getDailyStatistics({ from, to }),
       ]);
 
-      setDailyStats(daily);
       setTotalStats(totals);
+      setDailyStats(daily);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Failed to load statistics';
@@ -81,31 +75,34 @@ export const GameTypeDailyStats: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [from, to, identifierFilter]);
+  }, [from, to]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  const groupedByDate = useMemo(() => {
-    const map = new Map<string, DailyStat[]>();
-    dailyStats.forEach((stat) => {
-      const existing = map.get(stat.date) || [];
-      existing.push(stat);
-      map.set(stat.date, existing);
-    });
-    return Array.from(map.entries()).sort(([a], [b]) => b.localeCompare(a));
-  }, [dailyStats]);
 
   const totalOpensAll = useMemo(
     () => totalStats.reduce((sum, s) => sum + s.opens, 0),
     [totalStats],
   );
 
-  const handlePreset = (days: number) => {
-    setFrom(getDaysAgo(days));
-    setTo(getToday());
-  };
+  const filteredStats = useMemo(() => {
+    const map = new Map<string, number>();
+    dailyStats.forEach((entry) => {
+      map.set(entry.identifier, (map.get(entry.identifier) || 0) + entry.count);
+    });
+    return totalStats
+      .map((stat) => ({
+        ...stat,
+        filteredOpens: map.get(stat.identifier) || 0,
+      }))
+      .sort((a, b) => b.filteredOpens - a.filteredOpens);
+  }, [totalStats, dailyStats]);
+
+  const filteredTotal = useMemo(
+    () => filteredStats.reduce((sum, s) => sum + s.filteredOpens, 0),
+    [filteredStats],
+  );
 
   return (
     <div className="space-y-6">
@@ -116,19 +113,10 @@ export const GameTypeDailyStats: React.FC = () => {
             Game Type Statistics
           </h1>
           <p className="text-muted-foreground">
-            Total opens and daily breakdown for each game type.
+            Total opens for each game type.
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => handlePreset(7)}>
-            Last 7 days
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => handlePreset(30)}>
-            Last 30 days
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => handlePreset(90)}>
-            Last 90 days
-          </Button>
           <Button variant="ghost" size="sm" onClick={fetchData}>
             <RefreshCw className="h-4 w-4 mr-1" />
             Refresh
@@ -142,7 +130,7 @@ export const GameTypeDailyStats: React.FC = () => {
         </Card>
       )}
 
-      {isLoading && !dailyStats.length ? (
+      {isLoading && !totalStats.length ? (
         <Card>
           <CardContent className="flex items-center gap-2 py-12 justify-center text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -151,7 +139,7 @@ export const GameTypeDailyStats: React.FC = () => {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
@@ -187,32 +175,49 @@ export const GameTypeDailyStats: React.FC = () => {
                 </p>
               </CardContent>
             </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Date range</CardTitle>
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm font-medium">
-                  {from} to {to}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {groupedByDate.length} day(s) with data
-                </p>
-              </CardContent>
-            </Card>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">
-                Total opens by game type
-              </CardTitle>
-              <CardDescription>All-time open count per game type</CardDescription>
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-primary" />
+                    Opens by game type
+                  </CardTitle>
+                  <CardDescription>
+                    Filter by date range — shows opens in the selected period
+                  </CardDescription>
+                </div>
+                <div className="flex items-end gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="from" className="text-xs">From</Label>
+                    <Input
+                      id="from"
+                      type="date"
+                      value={from}
+                      onChange={(e) => setFrom(e.target.value)}
+                      className="w-[160px]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="to" className="text-xs">To</Label>
+                    <Input
+                      id="to"
+                      type="date"
+                      value={to}
+                      onChange={(e) => setTo(e.target.value)}
+                      className="w-[160px]"
+                    />
+                  </div>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
-              {totalStats.length === 0 ? (
+              <div className="mb-3 text-sm text-muted-foreground">
+                {from} — {to} &middot; {formatNumber(filteredTotal)} opens
+              </div>
+              {filteredStats.length === 0 ? (
                 <p className="text-muted-foreground text-sm">No data yet.</p>
               ) : (
                 <Table>
@@ -220,116 +225,27 @@ export const GameTypeDailyStats: React.FC = () => {
                     <TableRow>
                       <TableHead>Game Type</TableHead>
                       <TableHead>Identifier</TableHead>
-                      <TableHead className="text-right">Total Opens</TableHead>
+                      <TableHead className="text-right">Opens (period)</TableHead>
+                      <TableHead className="text-right">Opens (all time)</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {totalStats.map((stat) => (
+                    {filteredStats.map((stat) => (
                       <TableRow key={stat.identifier}>
                         <TableCell className="font-medium">{stat.name}</TableCell>
                         <TableCell>
                           <Badge variant="secondary">{stat.identifier}</Badge>
                         </TableCell>
                         <TableCell className="text-right font-bold">
+                          {formatNumber(stat.filteredOpens)}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground">
                           {formatNumber(stat.opens)}
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Filters</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 md:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="from">From</Label>
-                  <Input
-                    id="from"
-                    type="date"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="to">To</Label>
-                  <Input
-                    id="to"
-                    type="date"
-                    value={to}
-                    onChange={(e) => setTo(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="identifier">Game type</Label>
-                  <Input
-                    id="identifier"
-                    placeholder="e.g. car_game"
-                    value={identifierFilter}
-                    onChange={(e) => setIdentifierFilter(e.target.value)}
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Daily breakdown</CardTitle>
-              <CardDescription>
-                Opens per day per game type (filtered range)
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {groupedByDate.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  No daily data for this range.
-                </p>
-              ) : (
-                <div className="space-y-6">
-                  {groupedByDate.map(([date, entries]) => {
-                    const dayTotal = entries.reduce((s, e) => s + e.count, 0);
-                    return (
-                      <div key={date}>
-                        <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-semibold text-sm">{date}</h3>
-                          <Badge variant="outline">
-                            {formatNumber(dayTotal)} total
-                          </Badge>
-                        </div>
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Game Type</TableHead>
-                              <TableHead className="text-right">Opens</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {entries
-                              .sort((a, b) => b.count - a.count)
-                              .map((entry) => (
-                                <TableRow key={entry.identifier}>
-                                  <TableCell>
-                                    <Badge variant="secondary">
-                                      {entry.identifier}
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell className="text-right font-medium">
-                                    {formatNumber(entry.count)}
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                          </TableBody>
-                        </Table>
-                      </div>
-                    );
-                  })}
-                </div>
               )}
             </CardContent>
           </Card>
