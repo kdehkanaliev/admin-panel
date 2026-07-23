@@ -10,6 +10,8 @@ const API_BASE_URL = (
 ).replace(/\/$/, "");
 const API_ROOT_URL = API_BASE_URL.replace(/\/api\/?$/, "");
 
+export { API_BASE_URL };
+
 interface ApiResponse<T> {
   success: boolean;
   data?: T;
