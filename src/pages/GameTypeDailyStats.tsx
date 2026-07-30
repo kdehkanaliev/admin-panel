@@ -48,11 +48,35 @@ function getDaysAgo(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function getWeekStart(): string {
+  const d = new Date();
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  return d.toISOString().slice(0, 10);
+}
+
+function getMonthStart(): string {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+}
+
+type DatePreset = 'today' | 'this_week' | 'this_month' | 'last_7' | 'last_30' | 'custom';
+
+const PRESETS: { label: string; value: DatePreset }[] = [
+  { label: 'Today', value: 'today' },
+  { label: 'This Week', value: 'this_week' },
+  { label: 'This Month', value: 'this_month' },
+  { label: 'Last 7 days', value: 'last_7' },
+  { label: 'Last 30 days', value: 'last_30' },
+];
+
 export const GameTypeDailyStats: React.FC = () => {
   const [totalStats, setTotalStats] = useState<TotalStat[]>([]);
   const [dailyStats, setDailyStats] = useState<DailyEntry[]>([]);
   const [from, setFrom] = useState(getDaysAgo(30));
   const [to, setTo] = useState(getToday());
+  const [activePreset, setActivePreset] = useState<DatePreset>('last_30');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,6 +100,44 @@ export const GameTypeDailyStats: React.FC = () => {
       setIsLoading(false);
     }
   }, [from, to]);
+
+  const handlePresetClick = useCallback((preset: DatePreset) => {
+    setActivePreset(preset);
+    switch (preset) {
+      case 'today':
+        setFrom(getToday());
+        setTo(getToday());
+        break;
+      case 'this_week':
+        setFrom(getWeekStart());
+        setTo(getToday());
+        break;
+      case 'this_month':
+        setFrom(getMonthStart());
+        setTo(getToday());
+        break;
+      case 'last_7':
+        setFrom(getDaysAgo(7));
+        setTo(getToday());
+        break;
+      case 'last_30':
+        setFrom(getDaysAgo(30));
+        setTo(getToday());
+        break;
+      default:
+        break;
+    }
+  }, []);
+
+  const handleFromChange = useCallback((value: string) => {
+    setFrom(value);
+    setActivePreset('custom');
+  }, []);
+
+  const handleToChange = useCallback((value: string) => {
+    setTo(value);
+    setActivePreset('custom');
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -189,6 +251,18 @@ export const GameTypeDailyStats: React.FC = () => {
                     Filter by date range — shows opens in the selected period
                   </CardDescription>
                 </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  {PRESETS.map((preset) => (
+                    <Button
+                      key={preset.value}
+                      variant={activePreset === preset.value ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => handlePresetClick(preset.value)}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </div>
                 <div className="flex items-end gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="from" className="text-xs">From</Label>
@@ -196,7 +270,7 @@ export const GameTypeDailyStats: React.FC = () => {
                       id="from"
                       type="date"
                       value={from}
-                      onChange={(e) => setFrom(e.target.value)}
+                      onChange={(e) => handleFromChange(e.target.value)}
                       className="w-[160px]"
                     />
                   </div>
@@ -206,7 +280,7 @@ export const GameTypeDailyStats: React.FC = () => {
                       id="to"
                       type="date"
                       value={to}
-                      onChange={(e) => setTo(e.target.value)}
+                      onChange={(e) => handleToChange(e.target.value)}
                       className="w-[160px]"
                     />
                   </div>
