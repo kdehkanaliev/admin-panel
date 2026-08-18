@@ -18,7 +18,7 @@ A modern admin panel for managing the Koko educational platform. Built with Reac
 - **Responsive Design**: Mobile-friendly interface
 - **Modern UI**: Built with shadcn/ui components and Tailwind CSS.
 
-## Prerequisites
+## Prerequisites.
 
 - Node.js (v16 or higher)...
 - npm or yarn
