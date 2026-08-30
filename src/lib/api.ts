@@ -285,6 +285,7 @@ export interface ColoringBook {
     | "other";
   thumbnail?: string;
   isActive: boolean;
+  order?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -995,6 +996,20 @@ export const api = {
       const response = await fetch(`${API_BASE_URL}/coloring-books/${id}`, {
         method: "DELETE",
         headers: getAuthHeader(),
+      });
+      return handleResponse<void>(response);
+    },
+
+    reorder: async (
+      ids: string[],
+    ): Promise<void> => {
+      const response = await fetch(`${API_BASE_URL}/coloring-books/reorder`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...getAuthHeader(),
+        },
+        body: JSON.stringify({ ids }),
       });
       return handleResponse<void>(response);
     },

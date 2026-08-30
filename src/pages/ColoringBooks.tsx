@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Pencil, Trash2, Volume2, Eye } from "lucide-react";
+import { Pencil, Trash2, Volume2, Eye, GripVertical } from "lucide-react";
 import { api, type ColoringBook } from "../lib/api";
 import { Button } from "../components/ui/button";
 import {
@@ -53,6 +53,9 @@ export default function ColoringBooks() {
   const [bookToPreview, setBookToPreview] = useState<ColoringBook | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<string>("all");
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
 
   useEffect(() => {
     loadColoringBooks();
@@ -85,8 +88,59 @@ export default function ColoringBooks() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!bookToDelete) return;
+  const handleDragStart = (e: React.DragEvent<HTMLTableRowElement>, index: number) => {
+    setDragIndex(index);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(index));
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLTableRowElement>, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (dragIndex !== null && dragIndex !== index && overIndex !== index) {
+      setOverIndex(index);
+    }
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLTableRowElement>, targetIndex: number) => {
+    e.preventDefault();
+    if (dragIndex === null || dragIndex === targetIndex) {
+      setDragIndex(null);
+      setOverIndex(null);
+      return;
+    }
+
+    const reordered = [...filteredBooks];
+    const [moved] = reordered.splice(dragIndex, 1);
+    reordered.splice(targetIndex, 0, moved);
+    setFilteredBooks(reordered);
+
+    if (selectedTheme === "all") {
+      setColoringBooks(reordered);
+    }
+
+    setDragIndex(null);
+    setOverIndex(null);
+
+    try {
+      setIsSavingOrder(true);
+      const ids = reordered.map((book) => book._id);
+      await api.coloringBooks.reorder(ids);
+      setError(null);
+    } catch (err: any) {
+      setError(err.message || "Failed to save coloring book order");
+      loadColoringBooks();
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
+  const handleDragEnd = () => {
+    setDragIndex(null);
+    setOverIndex(null);
+  };
+
+  const handleDelete = async () => {    if (!bookToDelete) return;
 
     try {
       setIsDeleting(true);
@@ -154,23 +208,36 @@ export default function ColoringBooks() {
               All Coloring Books ({filteredBooks.length}
               {selectedTheme !== "all" && ` of ${coloringBooks.length}`})
             </CardTitle>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Filter by theme:</span>
-              <Select
-                className="w-40"
-                value={selectedTheme}
-                onChange={(e) => setSelectedTheme(e.target.value)}
-              >
-                {THEMES.map((theme) => (
-                  <option key={theme} value={theme}>
-                    {theme.charAt(0).toUpperCase() + theme.slice(1)}
-                  </option>
-                ))}
-              </Select>
+            <div className="flex items-center gap-3">
+              {isSavingOrder && (
+                <span className="text-sm text-blue-600">
+                  Saving order...
+                </span>
+              )}
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600">Filter by theme:</span>
+                <Select
+                  className="w-40"
+                  value={selectedTheme}
+                  onChange={(e) => setSelectedTheme(e.target.value)}
+                >
+                  {THEMES.map((theme) => (
+                    <option key={theme} value={theme}>
+                      {theme.charAt(0).toUpperCase() + theme.slice(1)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
           </div>
         </CardHeader>
         <CardContent>
+          {filteredBooks.length > 0 && (
+            <p className="text-sm text-gray-500 mb-3">
+              Drag rows to reorder how coloring books appear. Changes are saved
+              automatically.
+            </p>
+          )}
           {filteredBooks.length === 0 ? (
             <div className="text-center py-8 text-gray-500">
               {selectedTheme === "all"
@@ -181,6 +248,9 @@ export default function ColoringBooks() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10">
+                    <span className="sr-only">Drag</span>
+                  </TableHead>
                   <TableHead>Preview</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Theme</TableHead>
@@ -190,8 +260,25 @@ export default function ColoringBooks() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredBooks.map((book) => (
-                  <TableRow key={book._id}>
+                {filteredBooks.map((book, index) => (
+                  <TableRow
+                    key={book._id}
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDrop={(e) => handleDrop(e, index)}
+                    onDragEnd={handleDragEnd}
+                    className={`cursor-grab active:cursor-grabbing ${
+                      dragIndex === index ? "opacity-50" : ""
+                    } ${
+                      overIndex === index && dragIndex !== index
+                        ? "bg-blue-50 border-t-2 border-t-blue-400"
+                        : ""
+                    }`}
+                  >
+                    <TableCell>
+                      <GripVertical className="h-4 w-4 text-gray-400" />
+                    </TableCell>
                     <TableCell>
                       <div className="w-16 h-16 rounded border-2 border-gray-300 overflow-hidden bg-white flex items-center justify-center">
                         {book.thumbnail ? (
